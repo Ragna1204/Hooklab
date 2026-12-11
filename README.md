@@ -11,12 +11,10 @@ HookLab is a MERN webhook debugging SaaS. Milestones 1 and 2 establish the found
 - MongoDB/Mongoose connection handling
 - API health endpoints
 - Vercel `/api` rewrite configuration for Render
-- Registration, login, logout and current-user authentication API
-- React login/registration pages, session context, protected app route and logout
 
 Hook management, request capture/history, retention/deletion controls, replay, and dashboard features are not implemented yet.
 
-## Authentication
+## Milestone 2: Authentication
 
 - `POST /api/auth/register`: validate and create an account; return a public user object and set the session cookie.
 - `POST /api/auth/login`: verify credentials and set the session cookie.

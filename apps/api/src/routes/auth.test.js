@@ -179,6 +179,38 @@ test('login rejects invalid credentials with a generic response', async () => {
   }, { UserModel })
 })
 
+test('login authenticates a registered user and restores the session through /me', async () => {
+  await withServer(async (baseUrl) => {
+    const registration = await fetch(
+      `${baseUrl}/api/auth/register`,
+      postOptions({
+        name: 'Ada',
+        email: 'ada@example.com',
+        password: 'a-secure-password',
+      }),
+    )
+    assert.equal(registration.status, 201)
+
+    const login = await fetch(
+      `${baseUrl}/api/auth/login`,
+      postOptions({
+        email: 'ADA@example.com',
+        password: 'a-secure-password',
+      }),
+    )
+    const loginBody = await login.json()
+    assert.equal(login.status, 200)
+    assert.equal(loginBody.user.email, 'ada@example.com')
+    assert.equal(Object.hasOwn(loginBody.user, 'passwordHash'), false)
+
+    const me = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { cookie: cookiePair(login) },
+    })
+    assert.equal(me.status, 200)
+    assert.equal((await me.json()).user.id, loginBody.user.id)
+  })
+})
+
 test('me requires authentication and logout clears the matching cookie', async () => {
   await withServer(async (baseUrl) => {
     const unauthorized = await fetch(`${baseUrl}/api/auth/me`)

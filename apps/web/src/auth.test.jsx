@@ -42,6 +42,22 @@ describe('authentication routes', () => {
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible()
   })
 
+  it('restores an existing cookie session after loading the protected page', async () => {
+    fetch.mockResolvedValue(jsonResponse(200, { user: existingUser }))
+    window.history.replaceState({}, '', '/app')
+
+    render(<App />)
+
+    expect(
+      await screen.findByRole('heading', { name: 'Welcome, Ada' }),
+    ).toBeVisible()
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/auth/me',
+      expect.objectContaining({ credentials: 'include' }),
+    )
+    expect(window.localStorage.length).toBe(0)
+  })
+
   it('shows an error for invalid login credentials', async () => {
     fetch
       .mockResolvedValueOnce(unauthenticatedResponse())
