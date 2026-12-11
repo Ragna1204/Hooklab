@@ -172,7 +172,10 @@ test('renames and toggles endpoint active status', async () => {
       `${baseUrl}/api/endpoints`,
       requestOptions('user-1'),
     )
-    assert.deepEqual((await hiddenFromList.json()).endpoints, [])
+    const listedAfterDeactivation = (await hiddenFromList.json()).endpoints
+    assert.equal(listedAfterDeactivation.length, 1)
+    assert.equal(listedAfterDeactivation[0].id, id)
+    assert.equal(listedAfterDeactivation[0].active, false)
 
     const reactivated = await fetch(
       `${baseUrl}/api/endpoints/${id}`,

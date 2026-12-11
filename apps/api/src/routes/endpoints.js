@@ -62,7 +62,6 @@ export function createEndpointsRouter({
   router.get('/', async (req, res) => {
     const endpoints = await EndpointModel.find({
       ownerId: req.authUser._id,
-      active: true,
       deletedAt: null,
     })
     res.status(200).json({
