@@ -1,63 +1,225 @@
 # HookLab
 
-HookLab is a MERN webhook debugging SaaS. Milestones 1 and 2 establish the foundation and account authentication.
+HookLab is a webhook testing and inspection platform built using the MERN stack. It provides a foundation for creating and managing webhook endpoints, capturing incoming HTTP requests, and inspecting request data.
 
-## Milestone 1 Scope
+**Current progress:** Milestones 1 and 2 — Foundation and Authentication — are complete.
 
-- npm monorepo for a Vite React frontend and Express backend
-- ES modules
-- Tailwind CSS foundation
-- Environment-driven local and production configuration
-- MongoDB/Mongoose connection handling
-- API health endpoints
-- Vercel `/api` rewrite configuration for Render
+## Project Status
 
-Hook management, request capture/history, retention/deletion controls, replay, and dashboard features are not implemented yet.
+| Milestone | Description | Status |
+|---|---|---|
+| 1 | Monorepo foundation and deployment configuration | Complete |
+| 2 | User authentication and session management | Complete |
+| 3 | Webhook endpoint management | Planned |
+| 4 | Webhook ingestion and request persistence | Planned |
+| 5 | Request history and inspection | Planned |
+| 6 | Request replay | Planned |
+| 7 | Dashboard and analytics | Planned |
+| 8 | Security hardening and deployment | Planned |
 
-## Milestone 2: Authentication
+## Implemented Features
 
-- `POST /api/auth/register`: validate and create an account; return a public user object and set the session cookie.
-- `POST /api/auth/login`: verify credentials and set the session cookie.
-- `POST /api/auth/logout`: clear the session cookie.
-- `GET /api/auth/me`: return the signed-in user; returns `401` without a valid session.
+### Foundation
+- npm workspace monorepo.
+- React 19 and Vite frontend.
+- Express 5 backend using ES modules.
+- Tailwind CSS foundation.
+- MongoDB and Mongoose connection handling.
+- API health endpoints.
+- Environment-driven local and production configuration.
+- Vercel `/api` proxy configuration for the Render backend.
 
-Passwords are hashed with bcrypt. JWTs are kept in an HTTP-only cookie and never placed in browser storage. The cookie uses `SameSite=Lax` and is `Secure` in production. Registration and login are rate limited; state-changing auth routes require an allowed `Origin`.
+### Authentication
+- User registration and login using email and password.
+- Email normalization and duplicate account prevention.
+- Bcrypt password hashing.
+- Zod request validation.
+- JWT-based authentication using HTTP-only cookies.
+- One-hour HS256 JWT sessions.
+- Logout and current-user retrieval.
+- Protected frontend routes.
+- Authentication state restoration after page refresh.
+- Registration and login rate limiting.
+- Allowed-Origin validation for authentication mutations.
 
-## Local Authentication Setup
+## Authentication API
 
-Copy `apps/api/.env.example` to `apps/api/.env` and set `JWT_SECRET` to a random secret of at least 32 bytes. For example, generate one with:
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/auth/register` | Register a new account |
+| POST | `/api/auth/login` | Authenticate and create a session |
+| POST | `/api/auth/logout` | Clear the authentication cookie |
+| GET | `/api/auth/me` | Retrieve the currently authenticated user |
 
-```powershell
+Registration and login validate request bodies and return public user information without exposing password hashes.
+
+Requests without a valid session receive an unauthorized response from protected routes.
+
+## Technology Stack
+
+| Layer | Technologies |
+|---|---|
+| Frontend | React 19, Vite, Tailwind CSS |
+| Backend | Node.js, Express 5 |
+| Database | MongoDB, Mongoose |
+| Authentication | JWT, bcryptjs, HTTP-only cookies |
+| Validation | Zod |
+| Development | npm workspaces, Git, GitHub |
+| Hosting | Vercel, Render |
+
+## Project Structure
+
+```text
+HookLab/
+├── apps/
+│   ├── api/
+│   │   └── src/
+│   │       ├── config/
+│   │       ├── middleware/
+│   │       └── routes/
+│   └── web/
+│       └── src/
+├── packages/
+│   └── shared/
+├── .env.example
+├── ARCHITECTURE.md
+├── DEVELOPMENT_LOG.md
+├── TESTING.md
+├── package.json
+└── package-lock.json
+```
+
+## Local Development Setup
+
+### Prerequisites
+
+- Node.js
+- npm
+- MongoDB instance (local or MongoDB Atlas)
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/Ragna1204/Hooklab.git
+cd Hooklab
+```
+
+### 2. Install dependencies
+
+```bash
+npm install
+```
+
+### 3. Configure environment variables
+
+Copy `apps/api/.env.example` to `apps/api/.env`.
+
+Set `JWT_SECRET` to a random secret of at least 32 bytes.
+
+Generate one using:
+
+```bash
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-Set `MONGODB_URI` to a reachable MongoDB instance before registering users. Never commit `.env` files or use the example placeholder as a production secret.
+Set `MONGODB_URI` to a reachable MongoDB instance before registering users.
 
-## Planned Request Retention
+Never commit `.env` files or use example placeholder values as production secrets.
 
-Once request capture exists, saved request logs will consume MongoDB storage. The MVP will not automatically expire or delete captured requests, so users must clear request history themselves to reclaim storage. Request capture, retention/deletion controls, and replay are planned features, not available in Milestone 1.
+### 4. Start the application
 
-## Environment Boundaries
-
-- `API_BASE_URL`: Express API origin. The local Vite proxy and Vercel serverless proxy use this as their upstream. Configure it in Vercel to the deployed Render service origin (for example, `https://hooklab-api.onrender.com`).
-- `VITE_API_BASE_URL`: Browser-facing API path. Keep it `/api`; browser calls stay same-origin and Vercel routes them through `api-proxy/[...path].js`.
-- `PUBLIC_WEBHOOK_BASE_URL`: Direct public ingestion origin used by the backend when forming hook URLs. Configure this on Render to its own public service origin.
-- `VITE_PUBLIC_WEBHOOK_BASE_URL`: Browser-visible direct public webhook origin for future UI display. It must match the Render origin, not the Vercel `/api` path.
-- `CLIENT_URL`: Browser origin allowed by the Express API, configured on Render.
-
-`API_BASE_URL`, `PUBLIC_WEBHOOK_BASE_URL`, and `CLIENT_URL` have separate roles even when some values are origins on the same deployment. The actual Render hostname is deployment-specific and is intentionally not guessed or committed. Set `API_BASE_URL` in Vercel's environment settings; Vercel's static rewrite target points to the local serverless proxy, which reads that variable at runtime.
-
-Generated public hook URLs must always use `PUBLIC_WEBHOOK_BASE_URL`; they must never point to the Vercel `/api` proxy.
-
-## Local Development
-
-```powershell
-npm install
+```bash
 npm run dev
 ```
 
-Frontend: `http://localhost:5173`
+Default local development URLs:
 
-API: `http://localhost:5000`
+| Service | URL |
+|---|---|
+| Frontend | http://localhost:5173 |
+| API | http://localhost:5000 |
+| API health | http://localhost:5000/api/health |
 
-Health: `http://localhost:5000/api/health`
+## Environment Configuration
+
+HookLab separates browser-facing and backend origins to support same-origin API requests while keeping public webhook URLs independent.
+
+| Variable | Purpose |
+|---|---|
+| `API_BASE_URL` | Express API upstream origin used by the API proxy |
+| `VITE_API_BASE_URL` | Browser-facing API path, configured as `/api` |
+| `PUBLIC_WEBHOOK_BASE_URL` | Direct public backend origin used to construct webhook URLs |
+| `VITE_PUBLIC_WEBHOOK_BASE_URL` | Public webhook origin exposed to the frontend |
+| `CLIENT_URL` | Browser application origin used for CORS and Origin validation |
+| `MONGODB_URI` | MongoDB connection string |
+| `JWT_SECRET` | Secret used to sign JWTs |
+
+### Deployment Routing
+
+- The browser sends API requests to `/api`.
+- Vite proxies `/api` during local development.
+- Vercel routes `/api` through its serverless proxy function.
+- The proxy uses `API_BASE_URL` to reach the Render backend.
+- Public webhook URLs will use `PUBLIC_WEBHOOK_BASE_URL` directly, not the Vercel API proxy.
+
+Actual deployment hostnames and credentials must be configured in the respective hosting environments. They should not be guessed or committed.
+
+## Security
+
+- Passwords are hashed using bcrypt.
+- JWTs are stored in HTTP-only cookies, never localStorage.
+- Cookies use `SameSite=Lax` and `Secure` in production.
+- Authentication mutations require an allowed Origin.
+- Registration and login are rate limited.
+- Request validation uses Zod.
+- Helmet security headers and CORS allowlisting are configured.
+
+The current session implementation is stateless. Logging out clears the browser cookie, but a copied JWT remains valid until its one-hour expiry.
+
+## Testing and Verification
+
+The completed authentication milestone was verified with:
+
+- `npm run lint` — Passed.
+- `npm run build` — Passed.
+- `npm test` — Passed.
+  - API: 16 tests.
+  - Frontend: 5 tests.
+  - Proxy: 2 tests.
+- `git diff --check` — Passed.
+
+Two critical npm audit findings were reported during dependency installation and remain under investigation.
+
+MongoDB connection handling is implemented, but real external database connectivity has not yet been verified.
+
+See [TESTING.md](TESTING.md) for additional testing details.
+
+## Planned Features
+
+The following functionality is not yet implemented:
+
+- Webhook endpoint creation and management.
+- Public HTTP webhook ingestion.
+- Request persistence and history.
+- Request search, filtering, and inspection.
+- Request replay.
+- Dashboard and analytics.
+- Request retention and deletion controls.
+
+### Planned Request Retention
+
+Once request capture is implemented, captured request records will remain stored until users explicitly clear their history. The MVP will not automatically expire request records.
+
+Deleting a webhook endpoint will soft-delete it while preserving its historical request logs. Request history will be independently manageable.
+
+Sensitive headers will be redacted before persistence. Consequently, replay cannot reproduce the original values of redacted headers.
+
+## Documentation
+
+- [Architecture](ARCHITECTURE.md)
+- [Development Log](DEVELOPMENT_LOG.md)
+- [Testing](TESTING.md)
+
+---
+
+**Repository:** [github.com/Ragna1204
