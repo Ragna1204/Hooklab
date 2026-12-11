@@ -13,7 +13,7 @@
     "dev:web": "npm run dev -w @hooklab/web",
     "build": "npm run build -w @hooklab/web",
     "lint": "npm run lint -w @hooklab/api && npm run lint -w @hooklab/web",
-    "test": "npm run test -w @hooklab/api"
+    "test": "npm run test -w @hooklab/api && npm run test -w @hooklab/web"
   },
   "devDependencies": {
     "concurrently": "^9.2.1"

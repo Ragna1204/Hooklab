@@ -1,7 +1,8 @@
 import { env } from '../config/env.js'
+import { HttpError } from '../errors/HttpError.js'
 
-export function createOriginGuard() {
-  const allowedOrigins = new Set(env.allowedOrigins)
+export function createOriginGuard({ allowedOrigins = env.allowedOrigins } = {}) {
+  const allowedOriginSet = new Set(allowedOrigins)
   const allowedMethods = new Set(['GET', 'HEAD', 'OPTIONS'])
 
   return (req, res, next) => {
@@ -11,15 +12,11 @@ export function createOriginGuard() {
 
     const origin = req.headers.origin
     if (!origin) {
-      return res.status(403).json({
-        error: 'Origin header required',
-      })
+      return next(new HttpError(403, 'ORIGIN_REQUIRED', 'Origin header required'))
     }
 
-    if (!allowedOrigins.has(origin)) {
-      return res.status(403).json({
-        error: 'Origin not allowed',
-      })
+    if (!allowedOriginSet.has(origin)) {
+      return next(new HttpError(403, 'ORIGIN_NOT_ALLOWED', 'Origin not allowed'))
     }
 
     next()

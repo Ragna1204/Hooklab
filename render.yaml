@@ -11,9 +11,9 @@ services:
         value: production
       - key: MONGODB_URI
         sync: false
+      - key: JWT_SECRET
+        sync: false
       - key: CLIENT_URL
         sync: false
       - key: PUBLIC_WEBHOOK_BASE_URL
         sync: false
-      - key: API_BASE_URL
-        value: https://YOUR_RENDER_API_HOST/api
