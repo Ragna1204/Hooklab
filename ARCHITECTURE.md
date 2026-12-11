@@ -32,10 +32,11 @@ These are approved future behaviors, not implemented in Milestone 1:
 - Sensitive headers will be redacted from captured requests. Replay cannot reproduce the original values of redacted headers.
 - Request capture, retention/deletion controls, and replay are planned and are not implemented yet.
 
-## Milestone 1 Security
+## Security
 
 - Helmet security headers
 - CORS allowlist derived from `CLIENT_URL` and `ALLOWED_ORIGINS`
 - Strict state-changing Origin checks
-- HTTP-only, `Secure`, `SameSite=Lax` cookie settings reserved for future authentication
-- No authentication or protected routes yet
+- bcrypt password hashing and rate-limited registration/login
+- One-hour HS256 JWT sessions in HTTP-only, `SameSite=Lax` cookies, marked `Secure` in production
+- Cookie-backed current-user lookup and protected frontend routes; JWTs are not stored in browser storage
