@@ -10,20 +10,29 @@ import { createEndpointsRouter } from './routes/endpoints.js'
 import { healthRouter } from './routes/health.js'
 import { Endpoint } from './models/Endpoint.js'
 import { User } from './models/User.js'
+import { WebhookRequest } from './models/WebhookRequest.js'
+import { createWebhookRouter } from './routes/hooks.js'
 
 export function createApp({
   UserModel = User,
   EndpointModel = Endpoint,
+  WebhookRequestModel = WebhookRequest,
   jwtSecret = env.jwtSecret,
   cookieSecure = env.cookieSecure,
   cookieSameSite = env.cookieSameSite,
   allowedOrigins = env.allowedOrigins,
   publicWebhookBaseUrl = env.publicWebhookBaseUrl,
+  webhookBodyLimit = env.webhookBodyLimit,
 } = {}) {
   const app = express()
 
   app.disable('x-powered-by')
   app.use(helmet())
+  app.use(
+    '/api/hooks',
+    express.raw({ type: () => true, limit: webhookBodyLimit, inflate: false }),
+    createWebhookRouter({ EndpointModel, WebhookRequestModel }),
+  )
   app.use(
     cors({
       origin(origin, callback) {
