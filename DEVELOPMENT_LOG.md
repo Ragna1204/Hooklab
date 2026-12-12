@@ -36,7 +36,7 @@
 ### Testing and Verification
 - Added login-to-cookie-to-session verification tests.
 - Added frontend authentication restoration tests for page refresh.
-- Updated outdated authentication documentation.
+- Updated authentication documentation.
 - `npm run lint` — Passed.
 - `npm run build` — Passed.
 - `npm test` — Passed.
@@ -49,9 +49,43 @@
 - Real MongoDB connectivity remains unverified because no database instance or credentials were available.
 - Two critical npm audit findings were reported during dependency installation and remain unresolved.
 
+## Milestone 3: Webhook Endpoint Management
+
+### Implementation
+- Added the Mongoose Endpoint model with an owner reference, endpoint name, unique public identifier, active state, soft-deletion timestamp, and timestamps.
+- Implemented cryptographically secure endpoint identifier generation using 32 random bytes encoded as base64url.
+- Added authenticated endpoint management routes.
+- Implemented endpoint creation, listing, individual retrieval, renaming, activation, deactivation, and soft deletion.
+- Added owner-scoped access to ensure users can only manage their own endpoints.
+- Added Zod validation for endpoint creation and updates.
+- Constructed public webhook URLs using `PUBLIC_WEBHOOK_BASE_URL`.
+- Updated endpoint listing behavior to include inactive endpoints while excluding soft-deleted endpoints.
+- Preserved endpoint records through soft deletion rather than immediately removing them.
+
+### Testing and Verification
+- Added tests for endpoint identifier generation and model validation.
+- Added API tests covering endpoint creation, listing, retrieval, renaming, activation, deactivation, soft deletion, authentication, ownership isolation, and input validation.
+- Verified inactive endpoints remain visible in listings.
+- Verified soft-deleted endpoints are excluded from normal listing and retrieval.
+- `npm run lint` — Passed.
+- `npm run build` — Passed.
+- `npm test` — Passed.
+  - API: 25 tests
+  - Frontend: 5 tests
+  - Proxy: 2 tests
+- `git diff --check` — Passed.
+
+### Implementation Boundary
+Endpoint management is complete. However, public webhook ingestion and incoming request persistence have not yet been implemented. Generated public webhook URLs do not imply that incoming requests can already be received and stored.
+
+## Outstanding Items
+
+- Real MongoDB connectivity remains unverified because no database instance or credentials were available.
+- Two critical npm audit findings were reported during dependency installation and remain unresolved.
+- Production deployment and live webhook delivery have not yet been verified.
+
 ## Upcoming Milestones
 
-- **Milestone 3:** Webhook endpoint management.
 - **Milestone 4:** Webhook ingestion and request persistence.
 - **Milestone 5:** Request history, search, filtering, and inspection.
 - **Milestone 6:** Request replay.

@@ -1,6 +1,6 @@
 # Testing
 
-## Milestone 1
+## Milestone 1: Foundation
 
 ### Automated
 
@@ -18,3 +18,93 @@
 - Docker: Docker CLI was not available in the environment.
 
 No external `MONGODB_URI` credentials were available, so external database connectivity could not be tested.
+
+## Milestone 2: Authentication
+
+### Automated
+
+- Added API tests for registration, login, logout, and current-user retrieval.
+- Verified email normalization and duplicate registration handling.
+- Verified bcrypt password hashing and password hash exclusion from public responses.
+- Verified invalid credentials return a generic authentication error.
+- Verified authentication cookie behavior and session restoration.
+- Verified protected routes reject unauthenticated requests.
+- Verified allowed-Origin checks and login rate limiting.
+- Added frontend tests for protected routes, authentication restoration, registration, login, and logout.
+
+### Verification
+
+- `npm run lint`: Passed.
+- `npm run build`: Passed.
+- `npm test`: Passed.
+  - API: 16 tests.
+  - Frontend: 5 tests.
+  - Proxy: 2 tests.
+- `git diff --check`: Passed.
+
+## Milestone 3: Webhook Endpoint Management
+
+### Automated
+
+- Added Endpoint model tests covering required fields, owner association, initial active state, and unique 32-byte base64url identifiers.
+- Added API tests covering:
+  - Endpoint creation and public URL generation.
+  - Endpoint listing and individual retrieval.
+  - Endpoint renaming.
+  - Activation and deactivation.
+  - Soft deletion.
+  - Authentication requirements.
+  - Ownership isolation between users.
+  - Input validation.
+- Verified inactive endpoints remain visible in endpoint listings.
+- Verified soft-deleted endpoints are excluded from normal listing and retrieval.
+- Verified users cannot access or modify endpoints belonging to other users.
+
+### Verification
+
+- `npm run lint`: Passed.
+- `npm run build`: Passed.
+- `npm test`: Passed.
+  - API: 25 tests.
+  - Frontend: 5 tests.
+  - Proxy: 2 tests.
+- `git diff --check`: Passed.
+
+## Latest Verification Summary
+
+The latest verification after Milestone 3 reported:
+
+| Check | Result |
+|---|---|
+| API lint | Passed |
+| Frontend lint | Passed |
+| Production build | Passed |
+| API tests | 25 passed |
+| Frontend tests | 5 passed |
+| Proxy tests | 2 passed |
+| `git diff --check` | Passed |
+
+**Total automated tests: 32 passed, 0 failed.**
+
+## Outstanding Verification
+
+The following items remain unverified:
+
+- Real MongoDB connectivity, because no local database instance or external database credentials were available.
+- Production deployment and live service connectivity.
+- Live webhook delivery and request ingestion, which are part of Milestone 4 and have not yet been implemented.
+- End-to-end request persistence and replay, which are planned for later milestones.
+
+Two critical npm audit findings were reported during dependency installation and remain unresolved.
+
+## Future Testing Scope
+
+Upcoming milestones will introduce additional tests for:
+
+- Public webhook ingestion and incoming request persistence.
+- Request history, filtering, searching, and inspection.
+- Request replay behavior.
+- Dashboard analytics.
+- Security hardening and production deployment.
+
+These tests will be added as their corresponding functionality is implemented.

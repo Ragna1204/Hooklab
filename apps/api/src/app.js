@@ -6,15 +6,19 @@ import { env } from './config/env.js'
 import { errorHandler } from './middleware/errorHandler.js'
 import { createOriginGuard } from './middleware/originGuard.js'
 import { createAuthRouter } from './routes/auth.js'
+import { createEndpointsRouter } from './routes/endpoints.js'
 import { healthRouter } from './routes/health.js'
+import { Endpoint } from './models/Endpoint.js'
 import { User } from './models/User.js'
 
 export function createApp({
   UserModel = User,
+  EndpointModel = Endpoint,
   jwtSecret = env.jwtSecret,
   cookieSecure = env.cookieSecure,
   cookieSameSite = env.cookieSameSite,
   allowedOrigins = env.allowedOrigins,
+  publicWebhookBaseUrl = env.publicWebhookBaseUrl,
 } = {}) {
   const app = express()
 
@@ -49,6 +53,16 @@ export function createApp({
       jwtSecret,
       cookieSecure,
       cookieSameSite,
+    }),
+  )
+  app.use(
+    '/api/endpoints',
+    createEndpointsRouter({
+      EndpointModel,
+      UserModel,
+      jwtSecret,
+      allowedOrigins,
+      publicWebhookBaseUrl,
     }),
   )
   app.use('/api/health', healthRouter)

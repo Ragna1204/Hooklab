@@ -2,7 +2,7 @@
 
 HookLab is a webhook testing and inspection platform built using the MERN stack. It provides a foundation for creating and managing webhook endpoints, capturing incoming HTTP requests, and inspecting request data.
 
-**Current progress:** Milestones 1 and 2 — Foundation and Authentication — are complete.
+**Current progress:** Milestones 1, 2, and 3 — Foundation, Authentication, and Webhook Endpoint Management — are complete.
 
 ## Project Status
 
@@ -10,8 +10,8 @@ HookLab is a webhook testing and inspection platform built using the MERN stack.
 |---|---|---|
 | 1 | Monorepo foundation and deployment configuration | Complete |
 | 2 | User authentication and session management | Complete |
-| 3 | Webhook endpoint management | Planned |
-| 4 | Webhook ingestion and request persistence | Planned |
+| 3 | Webhook endpoint management | Complete |
+| 4 | Webhook ingestion and request persistence | Next |
 | 5 | Request history and inspection | Planned |
 | 6 | Request replay | Planned |
 | 7 | Dashboard and analytics | Planned |
@@ -42,6 +42,20 @@ HookLab is a webhook testing and inspection platform built using the MERN stack.
 - Registration and login rate limiting.
 - Allowed-Origin validation for authentication mutations.
 
+### Webhook Endpoint Management
+- Create and manage webhook endpoints.
+- Generate unique endpoint identifiers using 32 cryptographically secure random bytes encoded as base64url.
+- List and retrieve endpoints belonging to the authenticated user.
+- Rename endpoints.
+- Activate and deactivate endpoints.
+- Soft-delete endpoints.
+- Include inactive endpoints in listings so they can be reactivated.
+- Exclude soft-deleted endpoints from normal listing and retrieval.
+- Enforce owner-scoped endpoint access.
+- Generate public webhook URLs using `PUBLIC_WEBHOOK_BASE_URL`.
+
+**Note:** Endpoint management is implemented, but the public ingestion route that receives incoming webhook requests is not yet implemented.
+
 ## Authentication API
 
 | Method | Endpoint | Description |
@@ -54,6 +68,24 @@ HookLab is a webhook testing and inspection platform built using the MERN stack.
 Registration and login validate request bodies and return public user information without exposing password hashes.
 
 Requests without a valid session receive an unauthorized response from protected routes.
+
+## Endpoint Management API
+
+All endpoint management routes require authentication.
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/endpoints` | Create a webhook endpoint |
+| GET | `/api/endpoints` | List the authenticated user's endpoints |
+| GET | `/api/endpoints/:id` | Retrieve an individual endpoint |
+| PATCH | `/api/endpoints/:id` | Update endpoint details or active status |
+| DELETE | `/api/endpoints/:id` | Soft-delete an endpoint |
+
+Endpoint operations are restricted to their authenticated owner.
+
+Inactive endpoints remain visible in listings. Soft-deleted endpoints are excluded from normal listing and retrieval.
+
+The public webhook URLs are generated using the configured `PUBLIC_WEBHOOK_BASE_URL`. Actual request ingestion is planned for Milestone 4.
 
 ## Technology Stack
 
@@ -76,7 +108,9 @@ HookLab/
 │   │   └── src/
 │   │       ├── config/
 │   │       ├── middleware/
-│   │       └── routes/
+│   │       ├── models/
+│   │       ├── routes/
+│   │       └── validation/
 │   └── web/
 │       └── src/
 ├── packages/
@@ -160,7 +194,7 @@ HookLab separates browser-facing and backend origins to support same-origin API 
 - Vite proxies `/api` during local development.
 - Vercel routes `/api` through its serverless proxy function.
 - The proxy uses `API_BASE_URL` to reach the Render backend.
-- Public webhook URLs will use `PUBLIC_WEBHOOK_BASE_URL` directly, not the Vercel API proxy.
+- Public webhook URLs use `PUBLIC_WEBHOOK_BASE_URL` directly, not the Vercel API proxy.
 
 Actual deployment hostnames and credentials must be configured in the respective hosting environments. They should not be guessed or committed.
 
@@ -173,40 +207,56 @@ Actual deployment hostnames and credentials must be configured in the respective
 - Registration and login are rate limited.
 - Request validation uses Zod.
 - Helmet security headers and CORS allowlisting are configured.
+- Endpoint management enforces authenticated ownership.
+- Endpoint identifiers are generated using cryptographically secure random bytes.
 
 The current session implementation is stateless. Logging out clears the browser cookie, but a copied JWT remains valid until its one-hour expiry.
 
 ## Testing and Verification
 
-The completed authentication milestone was verified with:
+Milestones 1–3 have been verified with:
 
-- `npm run lint` — Passed.
-- `npm run build` — Passed.
-- `npm test` — Passed.
-  - API: 16 tests.
-  - Frontend: 5 tests.
-  - Proxy: 2 tests.
-- `git diff --check` — Passed.
+npm run lint — Passed.
 
-Two critical npm audit findings were reported during dependency installation and remain under investigation.
+npm run build — Passed.
 
-MongoDB connection handling is implemented, but real external database connectivity has not yet been verified.
+npm test — Passed.
 
-See [TESTING.md](TESTING.md) for additional testing details.
+API: 25 tests.
 
-## Planned Features
+Frontend: 5 tests.
+
+Proxy: 2 tests.
+
+git diff --check — Passed.
+
+Total: 32 tests passing.
+
+Two critical npm audit findings were reported during dependency installation and remain unresolved.
+
+MongoDB connection handling is implemented, but real external database connectivity has not yet been verified. Production deployment and live webhook delivery have also not yet been verified.
+
+See TESTING.md for additional testing details.
+
+Planned Features
 
 The following functionality is not yet implemented:
 
-- Webhook endpoint creation and management.
-- Public HTTP webhook ingestion.
-- Request persistence and history.
-- Request search, filtering, and inspection.
-- Request replay.
-- Dashboard and analytics.
-- Request retention and deletion controls.
+Public HTTP webhook ingestion.
 
-### Planned Request Retention
+Incoming request persistence.
+
+Request history and inspection.
+
+Request search and filtering.
+
+Request replay.
+
+Dashboard and analytics.
+
+Request retention and deletion controls.
+
+Planned Request Retention
 
 Once request capture is implemented, captured request records will remain stored until users explicitly clear their history. The MVP will not automatically expire request records.
 
@@ -214,12 +264,10 @@ Deleting a webhook endpoint will soft-delete it while preserving its historical 
 
 Sensitive headers will be redacted before persistence. Consequently, replay cannot reproduce the original values of redacted headers.
 
-## Documentation
+Documentation
 
-- [Architecture](ARCHITECTURE.md)
-- [Development Log](DEVELOPMENT_LOG.md)
-- [Testing](TESTING.md)
+Architecture
 
----
+Development Log
 
-**Repository:** [github.com/Ragna1204
+Testing

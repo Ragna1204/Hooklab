@@ -1,4 +1,3 @@
-
 # HookLab Architecture
 
 ## Project Overview
@@ -6,6 +5,8 @@
 HookLab is a webhook testing and inspection platform built as a JavaScript monorepo.
 
 The architecture uses a React frontend, an Express API, and MongoDB for persistent storage. Authentication is implemented using JWT-based sessions stored in HTTP-only cookies.
+
+The application currently supports user authentication and webhook endpoint management. Public webhook ingestion, request persistence, inspection, and replay are planned for subsequent milestones.
 
 ## Monorepo Structure
 
@@ -46,7 +47,7 @@ Replace local development values with the deployment's actual hostnames. Never c
 
 ## Authentication
 
-<text>**Status: Implemented in Milestone 2.**</text>
+**Status: Implemented in Milestone 2.**
 
 ### Registration and Login
 
@@ -94,6 +95,54 @@ The User model stores:
 
 The normalized email address has a unique database index to prevent duplicate accounts.
 
+### Endpoint Model
+
+**Status: Implemented in Milestone 3.**
+
+The Endpoint model represents a webhook endpoint created by an authenticated user.
+
+It stores:
+- Owner reference (`ownerId`)
+- Endpoint name
+- Public endpoint identifier
+- Active/inactive state
+- Soft-deletion timestamp (`deletedAt`)
+- Creation and update timestamps
+
+### Endpoint Identifier Generation
+
+- Endpoint identifiers are generated using cryptographically secure random bytes.
+- Each identifier contains 32 random bytes and is encoded using base64url.
+- Unique identifiers allow endpoints to have distinct public webhook URLs.
+
+### Endpoint Management API
+
+Authenticated users can:
+
+- Create webhook endpoints.
+- List their endpoints.
+- Retrieve an individual endpoint.
+- Rename an endpoint.
+- Activate or deactivate an endpoint.
+- Soft-delete an endpoint.
+
+The endpoint management API enforces ownership isolation. Users cannot retrieve, update, or delete endpoints belonging to another user.
+
+### Endpoint Listing and Deletion Behavior
+
+- Endpoint listings include all non-deleted endpoints belonging to the authenticated user.
+- Inactive endpoints remain visible and can be reactivated.
+- Soft-deleted endpoints are excluded from normal listing and retrieval.
+- Soft deletion preserves the endpoint record rather than immediately removing it from the database.
+
+### Public Webhook URLs
+
+Public webhook URLs are constructed using `PUBLIC_WEBHOOK_BASE_URL` and the endpoint's unique identifier.
+
+The public webhook origin is kept separate from the application's same-origin API proxy.
+
+Endpoint management is implemented, but the public ingestion route that receives webhook requests has not yet been implemented.
+
 ### Database Connectivity
 
 MongoDB connection handling and health reporting are implemented.
@@ -102,7 +151,7 @@ Local and production database connectivity must be configured separately. Succes
 
 ## Planned Request History and Replay
 
-<text>**Status: Planned. Not implemented as of the end of Milestone 2.**</text>
+**Status: Planned. Not implemented as of the end of Milestone 3.**
 
 The following behaviors are approved design decisions for future milestones:
 
@@ -113,7 +162,7 @@ The following behaviors are approved design decisions for future milestones:
 - Sensitive headers will be redacted from captured requests.
 - Replay cannot reproduce the original values of redacted headers.
 
-Request capture, retention/deletion controls, and replay have not yet been implemented.
+Request capture, persistence, history management, retention/deletion controls, and replay have not yet been implemented.
 
 ## Security Architecture
 
@@ -129,6 +178,8 @@ The application incorporates the following security measures:
 - `SameSite=Lax` cookie policy and `Secure` cookies in production.
 - Cookie-backed current-user lookup.
 - Protected backend routes and frontend application routes.
+- Owner-scoped endpoint management.
+- Cryptographically generated endpoint identifiers.
 - No JWT storage in browser localStorage.
 
 ## Development Progress
@@ -137,8 +188,8 @@ The application incorporates the following security measures:
 |---|---|---|
 | 1 | Monorepo foundation, frontend, API, deployment configuration | Complete |
 | 2 | Authentication and session management | Complete |
-| 3 | Webhook endpoint management | Planned |
-| 4 | Webhook ingestion and request persistence | Planned |
+| 3 | Webhook endpoint management | Complete |
+| 4 | Webhook ingestion and request persistence | Next |
 | 5 | Request history, search, filtering, and inspection | Planned |
 | 6 | Request replay | Planned |
 | 7 | Dashboard and analytics | Planned |
@@ -146,6 +197,23 @@ The application incorporates the following security measures:
 
 ## Current Implementation Boundary
 
-At the end of Milestone 2, HookLab supports its application foundation and user authentication.
+At the end of Milestone 3, HookLab supports:
 
-Webhook endpoint CRUD, public webhook ingestion, request persistence, request inspection, replay, and analytics are future milestones and should not be considered implemented.
+- Application foundation and API infrastructure.
+- User registration, login, and session management.
+- Protected application and API routes.
+- Webhook endpoint creation and management.
+- Endpoint activation, deactivation, and soft deletion.
+- Owner-scoped endpoint access.
+- Public webhook URL generation.
+
+The following capabilities are not yet implemented:
+
+- Public webhook request ingestion.
+- Incoming request persistence.
+- Request history and inspection.
+- Request search and filtering.
+- Request replay.
+- Dashboard analytics.
+
+These capabilities are scheduled for subsequent milestones, beginning with webhook ingestion and request persistence in Milestone 4.
