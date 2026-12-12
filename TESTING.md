@@ -70,21 +70,40 @@ No external `MONGODB_URI` credentials were available, so external database conne
   - Proxy: 2 tests.
 - `git diff --check`: Passed.
 
+## Milestone 5.1: Basic Request History API
+
+### Automated
+
+- Added API tests for authenticated endpoint-scoped request history retrieval.
+- Verified generic 404 responses for unknown and unauthorized endpoints.
+- Verified empty histories, newest-first ordering, pagination metadata, page-size capping, and invalid pagination handling.
+- Verified request summaries retain redacted headers and never return raw bodies.
+
+### Verification
+
+- `npm run lint`: Passed.
+- `npm run build`: Passed.
+- `npm test`: Passed.
+  - API: 41 tests.
+  - Frontend: 5 tests.
+  - Proxy: 2 tests.
+- `git diff --check`: Passed.
+
 ## Latest Verification Summary
 
-The latest verification after Milestone 3 reported:
+The latest verification after Milestone 5.1 reported:
 
 | Check | Result |
 |---|---|
 | API lint | Passed |
 | Frontend lint | Passed |
 | Production build | Passed |
-| API tests | 25 passed |
+| API tests | 41 passed |
 | Frontend tests | 5 passed |
 | Proxy tests | 2 passed |
 | `git diff --check` | Passed |
 
-**Total automated tests: 32 passed, 0 failed.**
+**Total automated tests: 48 passed, 0 failed.**
 
 ## Outstanding Verification
 
@@ -92,8 +111,8 @@ The following items remain unverified:
 
 - Real MongoDB connectivity, because no local database instance or external database credentials were available.
 - Production deployment and live service connectivity.
-- Live webhook delivery and request ingestion, which are part of Milestone 4 and have not yet been implemented.
-- End-to-end request persistence and replay, which are planned for later milestones.
+- Live webhook delivery and production database persistence have not yet been verified.
+- Request replay remains planned for a later milestone.
 
 Two critical npm audit findings were reported during dependency installation and remain unresolved.
 
@@ -101,8 +120,7 @@ Two critical npm audit findings were reported during dependency installation and
 
 Upcoming milestones will introduce additional tests for:
 
-- Public webhook ingestion and incoming request persistence.
-- Request history, filtering, searching, and inspection.
+- Request history filtering, searching, and inspection.
 - Request replay behavior.
 - Dashboard analytics.
 - Security hardening and production deployment.

@@ -78,6 +78,29 @@
 ### Implementation Boundary
 Endpoint management is complete. However, public webhook ingestion and incoming request persistence have not yet been implemented. Generated public webhook URLs do not imply that incoming requests can already be received and stored.
 
+## Milestone 5.1: Basic Request History API
+
+### Implementation
+- Added authenticated `GET /api/endpoints/:id/requests` retrieval using an endpoint's public webhook identifier.
+- Enforced endpoint ownership and a generic 404 response for unknown or unauthorized endpoints.
+- Added newest-first request summaries backed by `WebhookRequest.endpointRef`.
+- Added basic `page` and `limit` pagination with a default page size of 20 and a maximum of 100.
+- Excluded raw request bodies from history responses while retaining redacted headers.
+
+### Testing and Verification
+- Added injected-model API tests for authentication, ownership isolation, empty histories, newest-first ordering, pagination, page-size limits, invalid pagination, and raw-body exclusion.
+- `npm run lint` — Passed.
+- `npm run build` — Passed.
+- `npm test` — Passed.
+  - API: 41 tests.
+  - Frontend: 5 tests.
+  - Proxy: 2 tests.
+- `git diff --check` — Passed.
+
+### Implementation Boundary
+- Request history supports only endpoint-scoped listing and basic pagination in this increment.
+- Filtering, date ranges, individual request inspection, replay, analytics, and UI work remain out of scope.
+
 ## Outstanding Items
 
 - Real MongoDB connectivity remains unverified because no database instance or credentials were available.
@@ -87,7 +110,8 @@ Endpoint management is complete. However, public webhook ingestion and incoming 
 ## Upcoming Milestones
 
 - **Milestone 4:** Webhook ingestion and request persistence.
-- **Milestone 5:** Request history, search, filtering, and inspection.
+- **Milestone 5.1:** Basic request history API.
+- **Milestone 5.2:** Request history search, filtering, and inspection.
 - **Milestone 6:** Request replay.
 - **Milestone 7:** Dashboard and analytics.
 - **Milestone 8:** Security hardening, comprehensive testing, documentation, and deployment.

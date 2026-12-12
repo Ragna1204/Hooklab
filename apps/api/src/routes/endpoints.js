@@ -4,7 +4,13 @@ import { HttpError } from '../errors/HttpError.js'
 import { createOriginGuard } from '../middleware/originGuard.js'
 import { createRequireAuth } from '../middleware/requireAuth.js'
 import { Endpoint } from '../models/Endpoint.js'
+import { WebhookRequest } from '../models/WebhookRequest.js'
 import { createEndpointSchema, endpointIdSchema, updateEndpointSchema } from '../validation/endpointSchemas.js'
+
+const PUBLIC_ENDPOINT_ID_PATTERN = /^[A-Za-z0-9_-]{43}$/
+const DEFAULT_PAGE = 1
+const DEFAULT_LIMIT = 20
+const MAX_LIMIT = 100
 
 function parseBody(schema, body) {
   const result = schema.safeParse(body)
@@ -30,6 +36,44 @@ function parseEndpointId(id) {
   return result.data
 }
 
+function parsePublicEndpointId(id) {
+  if (!PUBLIC_ENDPOINT_ID_PATTERN.test(id)) return null
+
+  const decoded = Buffer.from(id, 'base64url')
+  return decoded.length === 32 && decoded.toString('base64url') === id ? id : null
+}
+
+function parsePositiveInteger(value, field, defaultValue, maximum) {
+  if (value === undefined) return defaultValue
+  if (typeof value !== 'string' || !/^[1-9]\d*$/.test(value)) {
+    throw new HttpError(400, 'VALIDATION_ERROR', `${field} must be a positive integer`)
+  }
+
+  const number = Number(value)
+  if (!Number.isSafeInteger(number)) {
+    throw new HttpError(400, 'VALIDATION_ERROR', `${field} must be a positive integer`)
+  }
+
+  return maximum ? Math.min(number, maximum) : number
+}
+
+function requestSummary(request) {
+  return {
+    id: String(request._id),
+    method: request.method,
+    originalUrl: request.originalUrl,
+    query: request.query,
+    redactedHeaders:
+      request.redactedHeaders instanceof Map
+        ? Object.fromEntries(request.redactedHeaders)
+        : request.redactedHeaders,
+    bodyByteLength: request.bodyByteLength,
+    contentType: request.contentType,
+    receivedAt: request.receivedAt,
+    createdAt: request.createdAt,
+  }
+}
+
 function publicEndpoint(endpoint, publicWebhookBaseUrl) {
   const publicOrigin = publicWebhookBaseUrl.replace(/\/+$/, '')
   return {
@@ -50,6 +94,7 @@ function notFound() {
 
 export function createEndpointsRouter({
   EndpointModel = Endpoint,
+  WebhookRequestModel = WebhookRequest,
   UserModel,
   jwtSecret = env.jwtSecret,
   allowedOrigins = env.allowedOrigins,
@@ -79,6 +124,44 @@ export function createEndpointsRouter({
     })
     res.status(201).json({
       endpoint: publicEndpoint(endpoint, publicWebhookBaseUrl),
+    })
+  })
+
+  router.get('/:id/requests', async (req, res) => {
+    const endpointId = parsePublicEndpointId(req.params.id)
+    if (!endpointId) throw notFound()
+
+    const endpoint = await EndpointModel.findOne({
+      endpointId,
+      ownerId: req.authUser._id,
+      deletedAt: null,
+    })
+    if (!endpoint) throw notFound()
+
+    const page = parsePositiveInteger(req.query.page, 'page', DEFAULT_PAGE)
+    const limit = parsePositiveInteger(
+      req.query.limit,
+      'limit',
+      DEFAULT_LIMIT,
+      MAX_LIMIT,
+    )
+    const filter = { endpointRef: endpoint._id }
+    const [requests, total] = await Promise.all([
+      WebhookRequestModel.find(filter)
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit),
+      WebhookRequestModel.countDocuments(filter),
+    ])
+
+    res.status(200).json({
+      requests: requests.map(requestSummary),
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
     })
   })
 
