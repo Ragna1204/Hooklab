@@ -7,6 +7,8 @@ export function errorHandler(error, req, res, next) {
   const statusCode =
     Number.isInteger(error.statusCode) && error.statusCode >= 400
       ? error.statusCode
+      : Number.isInteger(error.status) && error.status >= 400
+        ? error.status
       : error.type === 'entity.too.large'
         ? 413
         : error.type === 'entity.parse.failed'
@@ -16,6 +18,8 @@ export function errorHandler(error, req, res, next) {
     error.code ||
     (error.type === 'entity.too.large'
       ? 'BODY_TOO_LARGE'
+      : error.type === 'encoding.unsupported'
+        ? 'UNSUPPORTED_CONTENT_ENCODING'
       : error.type === 'entity.parse.failed'
         ? 'INVALID_JSON'
         : statusCode === 500
@@ -26,6 +30,8 @@ export function errorHandler(error, req, res, next) {
       ? 'Internal server error'
       : error.type === 'entity.too.large'
         ? 'Request body is too large'
+        : error.type === 'encoding.unsupported'
+          ? 'Unsupported content encoding'
         : error.type === 'entity.parse.failed'
           ? 'Request body must contain valid JSON'
           : error.message
