@@ -76,7 +76,38 @@
 - `git diff --check` — Passed.
 
 ### Implementation Boundary
-Endpoint management is complete. However, public webhook ingestion and incoming request persistence have not yet been implemented. Generated public webhook URLs do not imply that incoming requests can already be received and stored.
+Endpoint management is complete. Public webhook ingestion and incoming request persistence were implemented in Milestone 4.
+
+## Milestone 4: Webhook Ingestion and Request Persistence
+
+### Implementation
+- Added a public webhook ingestion route at `/api/hooks/:endpointId`.
+- Implemented support for arbitrary HTTP methods and content types.
+- Added route-scoped raw-body parsing to preserve incoming request payloads without global JSON parsing interference.
+- Preserved raw request bytes, including JSON, plain text, invalid JSON, form data, XML, binary, and empty payloads.
+- Added public endpoint identifier validation and active endpoint checks.
+- Ensured malformed, unknown, inactive, and deleted endpoints return a consistent 404 response.
+- Added persistent webhook request storage using the WebhookRequest Mongoose model.
+- Stored request metadata including method, original URL, query parameters, redacted headers, raw body, body byte length, content type, and receipt timestamp.
+- Implemented case-insensitive redaction of sensitive headers.
+- Added a configurable webhook body-size limit using `WEBHOOK_BODY_LIMIT`.
+- Rejected compressed payloads safely.
+- Ensured webhook requests are persisted before returning the successful acknowledgement.
+
+### Testing and Verification
+- Added model tests for webhook request validation, binary body storage, byte-length consistency, and history indexing.
+- Added ingestion tests covering arbitrary methods and content types, raw-body preservation, sensitive header redaction, endpoint validation, body-size limits, compressed payload rejection, and persistence failures.
+- Verified failed persistence does not produce a successful webhook acknowledgement.
+- `npm run lint` — Passed.
+- `npm run build` — Passed.
+- `npm test` — Passed.
+  - API: 35 tests
+  - Frontend: 5 tests
+  - Proxy: 2 tests
+- `git diff --check` — Passed.
+
+### Implementation Boundary
+Public webhook ingestion and request persistence are complete. Authenticated request history and inspection are handled separately in Milestone 5.
 
 ## Milestone 5.1: Basic Request History API
 
@@ -92,14 +123,37 @@ Endpoint management is complete. However, public webhook ingestion and incoming 
 - `npm run lint` — Passed.
 - `npm run build` — Passed.
 - `npm test` — Passed.
-  - API: 41 tests.
-  - Frontend: 5 tests.
-  - Proxy: 2 tests.
+  - API: 41 tests
+  - Frontend: 5 tests
+  - Proxy: 2 tests
 - `git diff --check` — Passed.
 
-### Implementation Boundary
-- Request history supports only endpoint-scoped listing and basic pagination in this increment.
-- Filtering, date ranges, individual request inspection, replay, analytics, and UI work remain out of scope.
+## Milestone 5.2: Request Filtering and Individual Inspection
+
+### Implementation
+- Extended authenticated request history with HTTP method filtering.
+- Added case-insensitive HTTP method normalization and support for valid custom HTTP methods.
+- Added inclusive `from` and `to` date filtering against request creation timestamps.
+- Added validation for invalid methods, dates, and date ranges.
+- Preserved newest-first ordering and existing pagination when filters are applied.
+- Added authenticated individual request inspection through `GET /api/endpoints/:id/requests/:requestId`.
+- Enforced endpoint ownership and request-to-endpoint association during inspection.
+- Returned request metadata and raw request bodies encoded as Base64 with an explicit encoding indicator.
+- Preserved binary payloads without unsafe UTF-8 conversion.
+- Maintained redacted headers and consistent generic 404 responses for unavailable or unauthorized resources.
+
+### Testing and Verification
+- Added tests for method normalization, custom HTTP methods, inclusive date filtering, invalid filters, combined filtering and pagination.
+- Added individual request inspection tests covering authentication, ownership, request lookup, raw-body inclusion, binary Base64 encoding, and sensitive header redaction.
+- Verified unknown, unauthorized, and cross-endpoint request inspection attempts return consistent generic 404 responses.
+- `npm run lint` — Passed.
+- `npm run build` — Passed.
+- `npm test` — Passed.
+  - API: 48 tests
+  - Frontend: 5 tests
+  - Proxy: 2 tests
+  - Total: 55 tests
+- `git diff --check` — Passed.
 
 ## Outstanding Items
 
@@ -109,9 +163,6 @@ Endpoint management is complete. However, public webhook ingestion and incoming 
 
 ## Upcoming Milestones
 
-- **Milestone 4:** Webhook ingestion and request persistence.
-- **Milestone 5.1:** Basic request history API.
-- **Milestone 5.2:** Request history search, filtering, and inspection.
 - **Milestone 6:** Request replay.
 - **Milestone 7:** Dashboard and analytics.
 - **Milestone 8:** Security hardening, comprehensive testing, documentation, and deployment.

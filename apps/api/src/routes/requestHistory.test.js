@@ -22,9 +22,13 @@ function createModels({ endpoints = [], requests = [] } = {}) {
   }
 
   function matchingRequests(filter) {
-    return requests.filter((request) => (
-      String(request.endpointRef) === String(filter.endpointRef)
-    ))
+    return requests.filter((request) => {
+      if (String(request.endpointRef) !== String(filter.endpointRef)) return false
+      if (filter.method && request.method !== filter.method) return false
+      if (filter.createdAt?.$gte && request.createdAt < filter.createdAt.$gte) return false
+      if (filter.createdAt?.$lte && request.createdAt > filter.createdAt.$lte) return false
+      return true
+    })
   }
 
   return {
@@ -60,6 +64,11 @@ function createModels({ endpoints = [], requests = [] } = {}) {
       },
       async countDocuments(filter) {
         return matchingRequests(filter).length
+      },
+      async findOne(filter) {
+        return matchingRequests(filter).find((request) => (
+          String(request._id) === String(filter._id)
+        )) || null
       },
     },
   }
@@ -125,6 +134,10 @@ async function withServer(run, options = {}) {
 
 function historyUrl(baseUrl, endpointId = OWNER_ENDPOINT_ID, query = '') {
   return `${baseUrl}/api/endpoints/${endpointId}/requests${query}`
+}
+
+function inspectionUrl(baseUrl, requestId, endpointId = OWNER_ENDPOINT_ID) {
+  return `${baseUrl}/api/endpoints/${endpointId}/requests/${requestId}`
 }
 
 function historyOptions(userId) {
@@ -266,5 +279,238 @@ test('caps request history page size at 100 and rejects invalid pagination', asy
       assert.equal(response.status, 400, query)
       assert.equal((await response.json()).error.code, 'VALIDATION_ERROR')
     }
+  }, { endpoints: [endpoint()], requests })
+})
+
+test('filters request history by normalized HTTP method and inclusive date range', async () => {
+  const requests = [
+    webhookRequest({
+      _id: '507f1f77bcf86cd799439001',
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      method: 'POST',
+    }),
+    webhookRequest({
+      _id: '507f1f77bcf86cd799439002',
+      createdAt: new Date('2026-01-02T00:00:00.000Z'),
+      method: 'GET',
+    }),
+    webhookRequest({
+      _id: '507f1f77bcf86cd799439003',
+      createdAt: new Date('2026-01-03T00:00:00.000Z'),
+      method: 'POST',
+    }),
+    webhookRequest({
+      _id: '507f1f77bcf86cd799439016',
+      createdAt: new Date('2026-01-03T15:00:00.000Z'),
+      method: 'POST',
+    }),
+  ]
+  await withServer(async (baseUrl) => {
+    const response = await fetch(
+      historyUrl(baseUrl, OWNER_ENDPOINT_ID, '?method=post&from=2026-01-01&to=2026-01-03'),
+      historyOptions(OWNER_ID),
+    )
+    const body = await response.json()
+
+    assert.equal(response.status, 200)
+    assert.deepEqual(body.requests.map((request) => request.id), [
+      '507f1f77bcf86cd799439016',
+      '507f1f77bcf86cd799439003',
+      '507f1f77bcf86cd799439001',
+    ])
+    assert.equal(body.pagination.total, 3)
+  }, { endpoints: [endpoint()], requests })
+})
+
+test('validates request history method and date filters', async () => {
+  await withServer(async (baseUrl) => {
+    for (const query of [
+      '?method=BAD%20METHOD',
+      '?from=not-a-date',
+      '?to=not-a-date',
+      '?from=2026-01-02&to=2026-01-01',
+    ]) {
+      const response = await fetch(
+        historyUrl(baseUrl, OWNER_ENDPOINT_ID, query),
+        historyOptions(OWNER_ID),
+      )
+      assert.equal(response.status, 400, query)
+      assert.equal((await response.json()).error.code, 'VALIDATION_ERROR')
+    }
+  }, { endpoints: [endpoint()] })
+})
+
+test('combines filters with existing pagination', async () => {
+  const requests = [
+    webhookRequest({
+      _id: '507f1f77bcf86cd799439004',
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      method: 'POST',
+    }),
+    webhookRequest({
+      _id: '507f1f77bcf86cd799439005',
+      createdAt: new Date('2026-01-02T00:00:00.000Z'),
+      method: 'POST',
+    }),
+    webhookRequest({
+      _id: '507f1f77bcf86cd799439006',
+      createdAt: new Date('2026-01-03T00:00:00.000Z'),
+      method: 'GET',
+    }),
+    webhookRequest({
+      _id: '507f1f77bcf86cd799439007',
+      createdAt: new Date('2026-01-04T00:00:00.000Z'),
+      method: 'POST',
+    }),
+  ]
+  await withServer(async (baseUrl) => {
+    const response = await fetch(
+      historyUrl(baseUrl, OWNER_ENDPOINT_ID, '?method=POST&page=2&limit=2'),
+      historyOptions(OWNER_ID),
+    )
+    const body = await response.json()
+
+    assert.equal(response.status, 200)
+    assert.deepEqual(body.requests.map((request) => request.id), [
+      '507f1f77bcf86cd799439004',
+    ])
+    assert.deepEqual(body.pagination, {
+      page: 2,
+      limit: 2,
+      total: 3,
+      totalPages: 2,
+    })
+  }, { endpoints: [endpoint()], requests })
+})
+
+test('an authenticated owner can inspect an exact stored request safely', async () => {
+  const requestId = '507f1f77bcf86cd799439008'
+  const createdAt = new Date('2026-01-08T00:00:00.000Z')
+  await withServer(async (baseUrl) => {
+    const response = await fetch(
+      inspectionUrl(baseUrl, requestId),
+      historyOptions(OWNER_ID),
+    )
+    const body = await response.json()
+
+    assert.equal(response.status, 200)
+    assert.deepEqual(body, {
+      request: {
+        id: requestId,
+        method: 'POST',
+        originalUrl: '/api/hooks/example?event=created',
+        query: { event: 'created' },
+        redactedHeaders: { authorization: '[REDACTED]' },
+        bodyByteLength: 12,
+        contentType: 'application/json',
+        receivedAt: createdAt.toJSON(),
+        createdAt: createdAt.toJSON(),
+        rawBody: {
+          encoding: 'base64',
+          data: Buffer.from('private body').toString('base64'),
+        },
+      },
+    })
+  }, {
+    endpoints: [endpoint()],
+    requests: [webhookRequest({ _id: requestId, createdAt })],
+  })
+})
+
+test('inspects binary bodies using Base64 without exposing cross-endpoint data', async () => {
+  const binaryRequestId = '507f1f77bcf86cd799439009'
+  const otherRequestId = '507f1f77bcf86cd799439010'
+  const otherEndpointRef = '507f1f77bcf86cd799439012'
+  const otherOwnedEndpointId = randomBytes(32).toString('base64url')
+  const createdAt = new Date('2026-01-09T00:00:00.000Z')
+  await withServer(async (baseUrl) => {
+    const binary = await fetch(
+      inspectionUrl(baseUrl, binaryRequestId),
+      historyOptions(OWNER_ID),
+    )
+    const binaryBody = await binary.json()
+    assert.equal(binary.status, 200)
+    assert.deepEqual(binaryBody.request.rawBody, {
+      encoding: 'base64',
+      data: Buffer.from([0, 255, 1, 2]).toString('base64'),
+    })
+    assert.equal(binaryBody.request.redactedHeaders.authorization, '[REDACTED]')
+
+    const unknown = await fetch(
+      inspectionUrl(baseUrl, '507f1f77bcf86cd799439013'),
+      historyOptions(OWNER_ID),
+    )
+    const otherEndpointRequest = await fetch(
+      inspectionUrl(baseUrl, otherRequestId),
+      historyOptions(OWNER_ID),
+    )
+    const otherUserEndpoint = await fetch(
+      inspectionUrl(baseUrl, binaryRequestId, OTHER_ENDPOINT_ID),
+      historyOptions(OWNER_ID),
+    )
+
+    assert.equal(unknown.status, 404)
+    assert.equal(otherEndpointRequest.status, 404)
+    assert.equal(otherUserEndpoint.status, 404)
+    const unknownBody = await unknown.json()
+    const otherEndpointBody = await otherEndpointRequest.json()
+    const otherUserBody = await otherUserEndpoint.json()
+
+    assert.deepEqual(unknownBody, otherEndpointBody)
+    assert.deepEqual(otherEndpointBody, otherUserBody)
+ }, {
+    endpoints: [
+      endpoint(),
+      endpoint({ _id: otherEndpointRef, endpointId: otherOwnedEndpointId }),
+      endpoint({
+        _id: '507f1f77bcf86cd799439014',
+        endpointId: OTHER_ENDPOINT_ID,
+        ownerId: OTHER_USER_ID,
+      }),
+    ],
+    requests: [
+      webhookRequest({
+        _id: binaryRequestId,
+        createdAt,
+        rawBody: Buffer.from([0, 255, 1, 2]),
+      }),
+      webhookRequest({
+        _id: otherRequestId,
+        endpointRef: otherEndpointRef,
+        createdAt,
+      }),
+    ],
+  })
+})
+
+test('request inspection requires authentication', async () => {
+  await withServer(async (baseUrl) => {
+    const response = await fetch(
+      inspectionUrl(baseUrl, '507f1f77bcf86cd799439015'),
+    )
+
+    assert.equal(response.status, 401)
+    assert.equal((await response.json()).error.code, 'UNAUTHENTICATED')
+  }, { endpoints: [endpoint()] })
+})
+
+test('accepts valid custom HTTP methods in request history filters', async () => {
+  const requests = [
+    webhookRequest({
+      _id: '507f1f77bcf86cd799439017',
+      method: 'PROPFIND',
+    }),
+  ]
+
+  await withServer(async (baseUrl) => {
+    const response = await fetch(
+      historyUrl(baseUrl, OWNER_ENDPOINT_ID, '?method=propfind'),
+      historyOptions(OWNER_ID),
+    )
+    const body = await response.json()
+
+    assert.equal(response.status, 200)
+    assert.equal(body.requests.length, 1)
+    assert.equal(body.requests[0].method, 'PROPFIND')
   }, { endpoints: [endpoint()], requests })
 })
