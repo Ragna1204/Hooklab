@@ -70,21 +70,93 @@ No external `MONGODB_URI` credentials were available, so external database conne
   - Proxy: 2 tests.
 - `git diff --check`: Passed.
 
+## Milestone 4: Webhook Ingestion and Request Persistence
+
+### Automated
+
+- Added WebhookRequest model tests covering required capture fields, binary body storage, body byte-length validation, and endpoint history indexing.
+- Added webhook ingestion API tests covering:
+  - Arbitrary HTTP methods and content types.
+  - JSON, plain text, invalid JSON, binary, and empty payloads.
+  - Non-POST webhook requests.
+  - Raw-body preservation.
+  - Sensitive header redaction.
+  - Malformed, unknown, inactive, and deleted endpoint handling.
+  - Webhook-specific body-size limits.
+  - Compressed payload rejection.
+  - Persistence failures.
+- Verified that webhook requests are not acknowledged successfully when persistence fails.
+
+### Verification
+
+- `npm run lint`: Passed.
+- `npm run build`: Passed.
+- `npm test`: Passed.
+  - API: 35 tests.
+  - Frontend: 5 tests.
+  - Proxy: 2 tests.
+- `git diff --check`: Passed.
+
+## Milestone 5.1: Basic Request History API
+
+### Automated
+
+- Added API tests for authenticated endpoint-scoped request history retrieval.
+- Verified generic 404 responses for unknown and unauthorized endpoints.
+- Verified empty histories, newest-first ordering, pagination metadata, page-size capping, and invalid pagination handling.
+- Verified request summaries retain redacted headers and never return raw bodies.
+
+### Verification
+
+- `npm run lint`: Passed.
+- `npm run build`: Passed.
+- `npm test`: Passed.
+  - API: 41 tests.
+  - Frontend: 5 tests.
+  - Proxy: 2 tests.
+- `git diff --check`: Passed.
+
+## Milestone 5.2: Request Filtering and Individual Inspection
+
+### Automated
+
+- Added API tests for case-insensitive HTTP method filtering and normalization.
+- Verified valid custom HTTP methods are accepted.
+- Added tests for inclusive date-range filtering and invalid date validation.
+- Verified invalid HTTP methods and reversed date ranges return validation errors.
+- Verified filtering works together with existing pagination.
+- Added authenticated individual request inspection tests.
+- Verified request inspection returns stored request metadata and raw request bodies encoded as Base64.
+- Verified binary payloads are preserved through Base64 encoding.
+- Verified sensitive headers remain redacted.
+- Verified unknown requests, cross-endpoint requests, and unauthorized endpoint access return consistent generic 404 responses.
+- Verified unauthenticated request inspection is rejected.
+
+### Verification
+
+- `npm run lint`: Passed.
+- `npm run build`: Passed.
+- `npm test`: Passed.
+  - API: 48 tests.
+  - Frontend: 5 tests.
+  - Proxy: 2 tests.
+- `git diff --check`: Passed.
+
 ## Latest Verification Summary
 
-The latest verification after Milestone 3 reported:
+The latest full verification after Milestone 5.2 reported:
 
 | Check | Result |
 |---|---|
 | API lint | Passed |
 | Frontend lint | Passed |
 | Production build | Passed |
-| API tests | 25 passed |
+| API tests | 48 passed |
 | Frontend tests | 5 passed |
 | Proxy tests | 2 passed |
 | `git diff --check` | Passed |
 
-**Total automated tests: 32 passed, 0 failed.**
+**Total automated tests: 55 passed, 0 failed.**
 
 ## Outstanding Verification
 
@@ -92,8 +164,7 @@ The following items remain unverified:
 
 - Real MongoDB connectivity, because no local database instance or external database credentials were available.
 - Production deployment and live service connectivity.
-- Live webhook delivery and request ingestion, which are part of Milestone 4 and have not yet been implemented.
-- End-to-end request persistence and replay, which are planned for later milestones.
+- Live webhook delivery and production database persistence have not yet been verified.
 
 Two critical npm audit findings were reported during dependency installation and remain unresolved.
 
@@ -101,10 +172,9 @@ Two critical npm audit findings were reported during dependency installation and
 
 Upcoming milestones will introduce additional tests for:
 
-- Public webhook ingestion and incoming request persistence.
-- Request history, filtering, searching, and inspection.
 - Request replay behavior.
 - Dashboard analytics.
-- Security hardening and production deployment.
+- Security hardening.
+- Production deployment and live webhook delivery.
 
 These tests will be added as their corresponding functionality is implemented.

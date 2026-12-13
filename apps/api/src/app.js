@@ -68,6 +68,7 @@ export function createApp({
     '/api/endpoints',
     createEndpointsRouter({
       EndpointModel,
+      WebhookRequestModel,
       UserModel,
       jwtSecret,
       allowedOrigins,
