@@ -1,105 +1,75 @@
 # HookLab
 
-HookLab is a webhook testing and inspection platform built using the MERN stack. It provides a foundation for creating and managing webhook endpoints, capturing incoming HTTP requests, and inspecting request data.
+**Capture. Inspect. Debug.**
 
-**Current progress:** Milestones 1, 2, and 3 — Foundation, Authentication, and Webhook Endpoint Management — are complete.
+HookLab is a webhook debugging and inspection platform built with the MERN stack. It allows developers to create webhook endpoints, receive HTTP requests, persist incoming payloads, and inspect request details through a centralized dashboard.
 
-## Project Status
+Designed to make webhook development easier, HookLab provides visibility into incoming requests without requiring developers to build temporary logging infrastructure or manually inspect server logs.
 
-| Milestone | Description | Status |
-|---|---|---|
-| 1 | Monorepo foundation and deployment configuration | Complete |
-| 2 | User authentication and session management | Complete |
-| 3 | Webhook endpoint management | Complete |
-| 4 | Webhook ingestion and request persistence | Next |
-| 5 | Request history and inspection | Planned |
-| 6 | Request replay | Planned |
-| 7 | Dashboard and analytics | Planned |
-| 8 | Security hardening and deployment | Planned |
+---
 
-## Implemented Features
+## Features
 
-### Foundation
-- npm workspace monorepo.
-- React 19 and Vite frontend.
-- Express 5 backend using ES modules.
-- Tailwind CSS foundation.
-- MongoDB and Mongoose connection handling.
-- API health endpoints.
-- Environment-driven local and production configuration.
-- Vercel `/api` proxy configuration for the Render backend.
-
-### Authentication
-- User registration and login using email and password.
-- Email normalization and duplicate account prevention.
+### Authentication and account management
+- Email and password registration and login.
 - Bcrypt password hashing.
-- Zod request validation.
 - JWT-based authentication using HTTP-only cookies.
-- One-hour HS256 JWT sessions.
-- Logout and current-user retrieval.
-- Protected frontend routes.
-- Authentication state restoration after page refresh.
+- Protected frontend routes and authenticated API endpoints.
+- Session restoration after refreshing the application.
 - Registration and login rate limiting.
-- Allowed-Origin validation for authentication mutations.
 
-### Webhook Endpoint Management
-- Create and manage webhook endpoints.
-- Generate unique endpoint identifiers using 32 cryptographically secure random bytes encoded as base64url.
-- List and retrieve endpoints belonging to the authenticated user.
-- Rename endpoints.
-- Activate and deactivate endpoints.
+### Webhook endpoint management
+- Create and manage multiple webhook endpoints.
+- Generate unique, cryptographically secure public endpoint identifiers.
+- Rename, activate, and deactivate endpoints.
 - Soft-delete endpoints.
-- Include inactive endpoints in listings so they can be reactivated.
-- Exclude soft-deleted endpoints from normal listing and retrieval.
-- Enforce owner-scoped endpoint access.
-- Generate public webhook URLs using `PUBLIC_WEBHOOK_BASE_URL`.
+- Enforce endpoint ownership between authenticated users.
+- Copy public webhook URLs directly from the dashboard.
 
-**Note:** Endpoint management is implemented, but the public ingestion route that receives incoming webhook requests is not yet implemented.
+### Webhook ingestion
+- Receive incoming HTTP requests through public webhook URLs.
+- Support arbitrary HTTP methods and content types.
+- Preserve raw request payloads.
+- Handle JSON, plain text, form data, XML, binary, and empty request bodies.
+- Persist captured requests in MongoDB.
+- Redact sensitive headers before storing request information.
+- Apply request body-size limits and reject unsupported compressed payloads.
 
-## Authentication API
+### Request history and inspection
+- Browse captured requests for individual endpoints.
+- View request methods, URLs, timestamps, headers, and payload metadata.
+- Filter request history by HTTP method.
+- Filter request history by date range through the API.
+- Navigate request history using pagination.
+- Inspect individual requests, including their original payloads.
+- Preserve binary request bodies using Base64 encoding.
 
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | `/api/auth/register` | Register a new account |
-| POST | `/api/auth/login` | Authenticate and create a session |
-| POST | `/api/auth/logout` | Clear the authentication cookie |
-| GET | `/api/auth/me` | Retrieve the currently authenticated user |
+---
 
-Registration and login validate request bodies and return public user information without exposing password hashes.
+## Application Screenshots
 
-Requests without a valid session receive an unauthorized response from protected routes.
+Screenshots demonstrating the dashboard, endpoint management, and request inspector will be maintained in `docs/screenshots/`.
 
-## Endpoint Management API
-
-All endpoint management routes require authentication.
-
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | `/api/endpoints` | Create a webhook endpoint |
-| GET | `/api/endpoints` | List the authenticated user's endpoints |
-| GET | `/api/endpoints/:id` | Retrieve an individual endpoint |
-| PATCH | `/api/endpoints/:id` | Update endpoint details or active status |
-| DELETE | `/api/endpoints/:id` | Soft-delete an endpoint |
-
-Endpoint operations are restricted to their authenticated owner.
-
-Inactive endpoints remain visible in listings. Soft-deleted endpoints are excluded from normal listing and retrieval.
-
-The public webhook URLs are generated using the configured `PUBLIC_WEBHOOK_BASE_URL`. Actual request ingestion is planned for Milestone 4.
+---
 
 ## Technology Stack
 
 | Layer | Technologies |
 |---|---|
-| Frontend | React 19, Vite, Tailwind CSS |
+| Frontend | React 19, Vite |
+| Styling | Tailwind CSS |
 | Backend | Node.js, Express 5 |
 | Database | MongoDB, Mongoose |
 | Authentication | JWT, bcryptjs, HTTP-only cookies |
 | Validation | Zod |
+| Testing | Node.js Test Runner, Vitest |
 | Development | npm workspaces, Git, GitHub |
-| Hosting | Vercel, Render |
 
-## Project Structure
+---
+
+## Architecture
+
+HookLab uses an npm-workspaces monorepo containing separate frontend and backend applications.
 
 ```text
 HookLab/
@@ -111,10 +81,13 @@ HookLab/
 │   │       ├── models/
 │   │       ├── routes/
 │   │       └── validation/
+│   │
 │   └── web/
 │       └── src/
+│
 ├── packages/
 │   └── shared/
+│
 ├── .env.example
 ├── ARCHITECTURE.md
 ├── DEVELOPMENT_LOG.md
@@ -123,151 +96,231 @@ HookLab/
 └── package-lock.json
 ```
 
-## Local Development Setup
+### Request lifecycle
+
+1. A developer creates a webhook endpoint through the React dashboard.
+2. HookLab generates a unique public endpoint identifier.
+3. An external service sends an HTTP request to the endpoint's public URL.
+4. Express validates the endpoint and processes the incoming request using route-scoped raw-body handling.
+5. Request metadata, redacted headers, and the original payload are persisted in MongoDB.
+6. The authenticated user opens the corresponding endpoint's request history.
+7. The API retrieves request summaries and supports filtering and pagination.
+8. The user selects an individual request to inspect its complete stored details.
+
+### Design considerations
+
+- Public webhook ingestion is separated from authenticated dashboard APIs.
+- Raw-body handling preserves payload bytes instead of relying exclusively on JSON parsing.
+- Endpoint ownership is enforced on private API operations.
+- Request summaries exclude raw payloads; payloads are retrieved separately when inspecting an individual request.
+- Sensitive headers are redacted before persistence.
+- Endpoint identifiers use 32 cryptographically secure random bytes encoded as Base64URL.
+
+---
+
+## Getting Started
 
 ### Prerequisites
 
-- Node.js
+- Node.js 22 or later
 - npm
-- MongoDB instance (local or MongoDB Atlas)
+- MongoDB running locally or an accessible MongoDB instance
 
-### 1. Clone the repository
+### Installation
+
+Clone the repository and install dependencies:
 
 ```bash
 git clone https://github.com/Ragna1204/Hooklab.git
 cd Hooklab
-```
-
-### 2. Install dependencies
-
-```bash
 npm install
 ```
 
-### 3. Configure environment variables
+### Environment Configuration
 
-Copy `apps/api/.env.example` to `apps/api/.env`.
+HookLab includes three environment templates:
 
-Set `JWT_SECRET` to a random secret of at least 32 bytes.
+- `.env.example` — shared/local development configuration.
+- `apps/api/.env.example` — backend configuration.
+- `apps/web/.env.example` — frontend configuration.
 
-Generate one using:
+Copy the templates:
 
-```bash
-node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+**PowerShell**
+```powershell
+Copy-Item .env.example .env
+Copy-Item apps/api/.env.example apps/api/.env
+Copy-Item apps/web/.env.example apps/web/.env
 ```
 
-Set `MONGODB_URI` to a reachable MongoDB instance before registering users.
+**macOS / Linux**
+```bash
+cp .env.example .env
+cp apps/api/.env.example apps/api/.env
+cp apps/web/.env.example apps/web/.env
+```
 
-Never commit `.env` files or use example placeholder values as production secrets.
+Set `MONGODB_URI` to your MongoDB connection string and replace `JWT_SECRET` with a strong, randomly generated secret. For production, configure the appropriate frontend and backend origins, cookie settings, and public webhook URL.
 
-### 4. Start the application
+The local defaults assume:
+- API: `http://localhost:5000`
+- Frontend: `http://localhost:5173`
+- MongoDB: `mongodb://127.0.0.1:27017/hooklab`
+
+### Run the Application
+
+Start both applications from the repository root:
 
 ```bash
 npm run dev
 ```
 
-Default local development URLs:
+Or start them separately:
 
-| Service | URL |
+```bash
+npm run dev:api
+npm run dev:web
+```
+
+Open `http://localhost:5173` in your browser.
+
+### Development Checks
+
+```bash
+npm run lint
+npm test
+npm run build
+```
+
+---
+
+## API Reference
+
+### Authentication
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/auth/register` | Register an account |
+| POST | `/api/auth/login` | Authenticate a user |
+| POST | `/api/auth/logout` | End the browser session |
+| GET | `/api/auth/me` | Retrieve the current user |
+
+### Endpoint management
+
+These routes require authentication.
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/endpoints` | Create an endpoint |
+| GET | `/api/endpoints` | List user endpoints |
+| GET | `/api/endpoints/:id` | Retrieve an endpoint |
+| PATCH | `/api/endpoints/:id` | Update endpoint details or status |
+| DELETE | `/api/endpoints/:id` | Soft-delete an endpoint |
+
+### Webhook ingestion
+
+| Method | Endpoint | Description |
+|---|---|---|
+| ANY | `/api/hooks/:endpointId` | Receive an incoming webhook request |
+
+The public ingestion route accepts supported HTTP methods and persists captured request information.
+
+### Request history and inspection
+
+These routes require authentication.
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/endpoints/:id/requests` | Retrieve request history |
+| GET | `/api/endpoints/:id/requests/:requestId` | Inspect an individual request |
+
+Request history supports the following query parameters:
+
+| Parameter | Description |
 |---|---|
-| Frontend | http://localhost:5173 |
-| API | http://localhost:5000 |
-| API health | http://localhost:5000/api/health |
+| `page` | Requested page number |
+| `limit` | Number of results per page |
+| `method` | Filter by HTTP method |
+| `from` | Inclusive start date |
+| `to` | Inclusive end date |
 
-## Environment Configuration
+Pagination defaults to 20 records per page and is capped at 100.
 
-HookLab separates browser-facing and backend origins to support same-origin API requests while keeping public webhook URLs independent.
+---
 
-| Variable | Purpose |
-|---|---|
-| `API_BASE_URL` | Express API upstream origin used by the API proxy |
-| `VITE_API_BASE_URL` | Browser-facing API path, configured as `/api` |
-| `PUBLIC_WEBHOOK_BASE_URL` | Direct public backend origin used to construct webhook URLs |
-| `VITE_PUBLIC_WEBHOOK_BASE_URL` | Public webhook origin exposed to the frontend |
-| `CLIENT_URL` | Browser application origin used for CORS and Origin validation |
-| `MONGODB_URI` | MongoDB connection string |
-| `JWT_SECRET` | Secret used to sign JWTs |
+## Testing
 
-### Deployment Routing
+HookLab includes automated tests for API behavior, frontend authentication flows, and API proxy functionality.
 
-- The browser sends API requests to `/api`.
-- Vite proxies `/api` during local development.
-- Vercel routes `/api` through its serverless proxy function.
-- The proxy uses `API_BASE_URL` to reach the Render backend.
-- Public webhook URLs use `PUBLIC_WEBHOOK_BASE_URL` directly, not the Vercel API proxy.
+Run the complete test suite:
 
-Actual deployment hostnames and credentials must be configured in the respective hosting environments. They should not be guessed or committed.
+```bash
+npm test
+```
 
-## Security
+Run lint checks:
+
+```bash
+npm run lint
+```
+
+Build the frontend:
+
+```bash
+npm run build
+```
+
+For detailed test scenarios and verification results, see [TESTING.md](TESTING.md).
+
+---
+
+## Security Considerations
 
 - Passwords are hashed using bcrypt.
-- JWTs are stored in HTTP-only cookies, never localStorage.
-- Cookies use `SameSite=Lax` and `Secure` in production.
-- Authentication mutations require an allowed Origin.
-- Registration and login are rate limited.
-- Request validation uses Zod.
-- Helmet security headers and CORS allowlisting are configured.
-- Endpoint management enforces authenticated ownership.
-- Endpoint identifiers are generated using cryptographically secure random bytes.
+- JWTs are stored in HTTP-only cookies rather than localStorage.
+- Authentication cookies use `SameSite=Lax` and `Secure` in production.
+- Authentication mutations enforce allowed-Origin validation.
+- Registration and login are rate-limited.
+- Request payloads are subject to configurable size limits.
+- Sensitive request headers are redacted before persistence.
+- Private endpoint operations enforce ownership checks.
+- Public endpoint identifiers are generated using cryptographically secure random bytes.
 
-The current session implementation is stateless. Logging out clears the browser cookie, but a copied JWT remains valid until its one-hour expiry.
+### Known limitations
 
-## Testing and Verification
+- Sessions are stateless; clearing the browser cookie does not revoke a previously copied JWT before its expiry.
+- Redacted header values cannot be recovered for replay.
+- Production deployment and live production webhook delivery have not yet been verified.
+- Request replay, analytics, and automated request retention are not currently implemented.
 
-Milestones 1–3 have been verified with:
+---
 
-npm run lint — Passed.
+## AI-Assisted Development
 
-npm run build — Passed.
+AI tools were used as development support for technical planning, architecture discussions, implementation reasoning, debugging, and documentation.
 
-npm test — Passed.
+Implementation decisions and code changes were reviewed and verified through development checks, automated tests, and manual application testing.
 
-API: 25 tests.
+The required Code0 extension was attempted, but it could not be integrated into the development workflow. No implementation work is attributed to Code0.
 
-Frontend: 5 tests.
+---
 
-Proxy: 2 tests.
+## Documentation
 
-git diff --check — Passed.
+- [Architecture](ARCHITECTURE.md)
+- [Development Log](DEVELOPMENT_LOG.md)
+- [Testing](TESTING.md)
 
-Total: 32 tests passing.
+---
 
-Two critical npm audit findings were reported during dependency installation and remain unresolved.
+## Author
 
-MongoDB connection handling is implemented, but real external database connectivity has not yet been verified. Production deployment and live webhook delivery have also not yet been verified.
+**Samarth Sharma**
 
-See TESTING.md for additional testing details.
+Computer Engineering | Manipal University Jaipur
 
-Planned Features
+[GitHub](https://github.com/Ragna1204)
 
-The following functionality is not yet implemented:
+---
 
-Public HTTP webhook ingestion.
-
-Incoming request persistence.
-
-Request history and inspection.
-
-Request search and filtering.
-
-Request replay.
-
-Dashboard and analytics.
-
-Request retention and deletion controls.
-
-Planned Request Retention
-
-Once request capture is implemented, captured request records will remain stored until users explicitly clear their history. The MVP will not automatically expire request records.
-
-Deleting a webhook endpoint will soft-delete it while preserving its historical request logs. Request history will be independently manageable.
-
-Sensitive headers will be redacted before persistence. Consequently, replay cannot reproduce the original values of redacted headers.
-
-Documentation
-
-Architecture
-
-Development Log
-
-Testing
+*HookLab — A practical exploration of webhook infrastructure, backend engineering, request processing, and full-stack application development.*

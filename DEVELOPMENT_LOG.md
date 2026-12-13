@@ -1,168 +1,362 @@
-# Development Log
+# HookLab — Development Log
 
-## Milestone 1: Foundation
+This document records the development of HookLab, from the initial monorepo setup to the implementation of webhook capture and request inspection.
 
-### Implementation
-- Rechecked the greenfield workspace and confirmed no existing repository files or instructions.
-- Created the npm workspace monorepo structure.
-- Added React, Vite, and Tailwind frontend foundation.
-- Added Express ES module backend foundation.
-- Added environment templates and hosting configuration.
-- Added MongoDB connection handling and health endpoints.
-- Preserved separate API, public webhook, and browser origins.
-- Configured the Vercel `/api` proxy to forward requests to the backend.
+The project was developed incrementally, with each major feature accompanied by implementation checks, automated tests, and manual verification.
 
-### Issues and Resolutions
-- Resolved workspace naming and Vite host argument forwarding.
-- Aligned deployment configuration and proxy behavior.
-- Documented endpoint retention and deletion behavior.
+---
+
+## Milestone 1 — Project Foundation
+
+The first stage focused on establishing a maintainable development environment and separating the frontend from the backend.
+
+### What was built
+
+- Set up an npm workspaces monorepo.
+- Created the React 19 and Vite frontend.
+- Set up the Express 5 backend using ES modules.
+- Integrated Tailwind CSS.
+- Added MongoDB connection handling through Mongoose.
+- Implemented API health endpoints.
+- Added environment configuration templates.
+- Configured the Vite API proxy and deployment routing.
+- Kept browser, API, and public webhook origins separate.
+
+### Challenges and decisions
+
+One early challenge was getting the workspace scripts and development servers working together.
+
+The Vite proxy configuration also needed to be aligned with the backend's actual address. Keeping the API and public webhook origins separate was an important architectural decision, particularly for the later webhook ingestion functionality.
 
 ### Verification
-- Verified lint, production build, health test, frontend, API, and Vite `/api` proxy.
-- MongoDB was not listening locally, and no external database credentials were available.
 
-## Milestone 2: Authentication
+- API health endpoint checked.
+- Frontend and backend development servers started successfully.
+- Vite API proxy forwarding verified.
+- Initial lint, build, and automated tests passed.
 
-### Implementation
-- Implemented email/password registration and login with normalized email addresses and bcrypt password hashing.
-- Added Zod validation schemas for authentication inputs.
-- Implemented JWT-based authentication using HTTP-only cookies.
-- Configured one-hour HS256 JWTs.
-- Added logout and `GET /api/auth/me`.
-- Added authentication middleware, rate limiting, and allowed-Origin checks.
-- Implemented frontend authentication state restoration using the current-user endpoint.
-- Added protected application routes and login/registration flows.
+---
 
-### Testing and Verification
-- Added login-to-cookie-to-session verification tests.
-- Added frontend authentication restoration tests for page refresh.
-- Updated authentication documentation.
-- `npm run lint` — Passed.
-- `npm run build` — Passed.
-- `npm test` — Passed.
-  - API: 16 tests
-  - Frontend: 5 tests
-  - Proxy: 2 tests
-- `git diff --check` — Passed.
+## Milestone 2 — Authentication and Session Management
 
-### Outstanding Items
-- Real MongoDB connectivity remains unverified because no database instance or credentials were available.
-- Two critical npm audit findings were reported during dependency installation and remain unresolved.
+With the application foundation in place, development moved to user authentication and protected application access.
 
-## Milestone 3: Webhook Endpoint Management
+### What was built
 
-### Implementation
-- Added the Mongoose Endpoint model with an owner reference, endpoint name, unique public identifier, active state, soft-deletion timestamp, and timestamps.
-- Implemented cryptographically secure endpoint identifier generation using 32 random bytes encoded as base64url.
-- Added authenticated endpoint management routes.
-- Implemented endpoint creation, listing, individual retrieval, renaming, activation, deactivation, and soft deletion.
-- Added owner-scoped access to ensure users can only manage their own endpoints.
-- Added Zod validation for endpoint creation and updates.
-- Constructed public webhook URLs using `PUBLIC_WEBHOOK_BASE_URL`.
-- Updated endpoint listing behavior to include inactive endpoints while excluding soft-deleted endpoints.
-- Preserved endpoint records through soft deletion rather than immediately removing them.
+- Email and password registration.
+- Login with normalized email addresses.
+- Password hashing using bcrypt.
+- Zod validation for authentication requests.
+- One-hour HS256 JWT authentication.
+- HTTP-only authentication cookies.
+- Logout and current-user retrieval through `GET /api/auth/me`.
+- Authentication middleware for protected API routes.
+- Protected frontend routes.
+- Authentication restoration after page refresh.
+- Registration and login rate limiting.
+- Allowed-Origin validation for authentication mutations.
 
-### Testing and Verification
-- Added tests for endpoint identifier generation and model validation.
-- Added API tests covering endpoint creation, listing, retrieval, renaming, activation, deactivation, soft deletion, authentication, ownership isolation, and input validation.
-- Verified inactive endpoints remain visible in listings.
-- Verified soft-deleted endpoints are excluded from normal listing and retrieval.
-- `npm run lint` — Passed.
-- `npm run build` — Passed.
-- `npm test` — Passed.
-  - API: 25 tests
-  - Frontend: 5 tests
-  - Proxy: 2 tests
-- `git diff --check` — Passed.
+### Engineering decisions
 
-### Implementation Boundary
-Endpoint management is complete. Public webhook ingestion and incoming request persistence were implemented in Milestone 4.
+JWTs were stored in HTTP-only cookies rather than browser localStorage.
 
-## Milestone 4: Webhook Ingestion and Request Persistence
+This keeps authentication tokens inaccessible to ordinary frontend JavaScript.
 
-### Implementation
-- Added a public webhook ingestion route at `/api/hooks/:endpointId`.
-- Implemented support for arbitrary HTTP methods and content types.
-- Added route-scoped raw-body parsing to preserve incoming request payloads without global JSON parsing interference.
-- Preserved raw request bytes, including JSON, plain text, invalid JSON, form data, XML, binary, and empty payloads.
-- Added public endpoint identifier validation and active endpoint checks.
-- Ensured malformed, unknown, inactive, and deleted endpoints return a consistent 404 response.
-- Added persistent webhook request storage using the WebhookRequest Mongoose model.
-- Stored request metadata including method, original URL, query parameters, redacted headers, raw body, body byte length, content type, and receipt timestamp.
-- Implemented case-insensitive redaction of sensitive headers.
-- Added a configurable webhook body-size limit using `WEBHOOK_BODY_LIMIT`.
-- Rejected compressed payloads safely.
-- Ensured webhook requests are persisted before returning the successful acknowledgement.
+The session was kept stateless to avoid introducing a separate session-storage system for the initial implementation.
 
-### Testing and Verification
-- Added model tests for webhook request validation, binary body storage, byte-length consistency, and history indexing.
-- Added ingestion tests covering arbitrary methods and content types, raw-body preservation, sensitive header redaction, endpoint validation, body-size limits, compressed payload rejection, and persistence failures.
-- Verified failed persistence does not produce a successful webhook acknowledgement.
-- `npm run lint` — Passed.
-- `npm run build` — Passed.
-- `npm test` — Passed.
-  - API: 35 tests
-  - Frontend: 5 tests
-  - Proxy: 2 tests
-- `git diff --check` — Passed.
+### Testing and verification
 
-### Implementation Boundary
-Public webhook ingestion and request persistence are complete. Authenticated request history and inspection are handled separately in Milestone 5.
+Tests were added for registration, login, logout, current-user retrieval, cookie behavior, invalid credentials, protected routes, and frontend authentication restoration.
 
-## Milestone 5.1: Basic Request History API
+Recorded results:
 
-### Implementation
-- Added authenticated `GET /api/endpoints/:id/requests` retrieval using an endpoint's public webhook identifier.
-- Enforced endpoint ownership and a generic 404 response for unknown or unauthorized endpoints.
-- Added newest-first request summaries backed by `WebhookRequest.endpointRef`.
-- Added basic `page` and `limit` pagination with a default page size of 20 and a maximum of 100.
-- Excluded raw request bodies from history responses while retaining redacted headers.
+- API: 16 tests passed.
+- Frontend: 5 tests passed.
+- Proxy: 2 tests passed.
+- Lint: Passed.
+- Production build: Passed.
 
-### Testing and Verification
-- Added injected-model API tests for authentication, ownership isolation, empty histories, newest-first ordering, pagination, page-size limits, invalid pagination, and raw-body exclusion.
-- `npm run lint` — Passed.
-- `npm run build` — Passed.
-- `npm test` — Passed.
-  - API: 41 tests
-  - Frontend: 5 tests
-  - Proxy: 2 tests
-- `git diff --check` — Passed.
+### Remaining limitation
 
-## Milestone 5.2: Request Filtering and Individual Inspection
+Because sessions are stateless, clearing the browser cookie does not revoke a previously copied JWT. It remains valid until its expiry.
 
-### Implementation
-- Extended authenticated request history with HTTP method filtering.
-- Added case-insensitive HTTP method normalization and support for valid custom HTTP methods.
-- Added inclusive `from` and `to` date filtering against request creation timestamps.
-- Added validation for invalid methods, dates, and date ranges.
-- Preserved newest-first ordering and existing pagination when filters are applied.
-- Added authenticated individual request inspection through `GET /api/endpoints/:id/requests/:requestId`.
-- Enforced endpoint ownership and request-to-endpoint association during inspection.
-- Returned request metadata and raw request bodies encoded as Base64 with an explicit encoding indicator.
-- Preserved binary payloads without unsafe UTF-8 conversion.
-- Maintained redacted headers and consistent generic 404 responses for unavailable or unauthorized resources.
+---
 
-### Testing and Verification
-- Added tests for method normalization, custom HTTP methods, inclusive date filtering, invalid filters, combined filtering and pagination.
-- Added individual request inspection tests covering authentication, ownership, request lookup, raw-body inclusion, binary Base64 encoding, and sensitive header redaction.
-- Verified unknown, unauthorized, and cross-endpoint request inspection attempts return consistent generic 404 responses.
-- `npm run lint` — Passed.
-- `npm run build` — Passed.
-- `npm test` — Passed.
-  - API: 48 tests
-  - Frontend: 5 tests
-  - Proxy: 2 tests
-  - Total: 55 tests
-- `git diff --check` — Passed.
+## Milestone 3 — Webhook Endpoint Management
 
-## Outstanding Items
+The next stage introduced the core resource that HookLab is built around: the webhook endpoint.
 
-- Real MongoDB connectivity remains unverified because no database instance or credentials were available.
-- Two critical npm audit findings were reported during dependency installation and remain unresolved.
-- Production deployment and live webhook delivery have not yet been verified.
+### What was built
 
-## Upcoming Milestones
+- Created the Mongoose Endpoint model.
+- Associated every endpoint with its authenticated owner.
+- Generated unique public endpoint identifiers using 32 cryptographically secure random bytes encoded as Base64URL.
+- Implemented endpoint creation and listing.
+- Added individual endpoint retrieval.
+- Implemented endpoint renaming.
+- Added activation and deactivation.
+- Implemented soft deletion.
+- Generated public webhook URLs using `PUBLIC_WEBHOOK_BASE_URL`.
 
-- **Milestone 6:** Request replay.
-- **Milestone 7:** Dashboard and analytics.
-- **Milestone 8:** Security hardening, comprehensive testing, documentation, and deployment.
+### Engineering decisions
+
+Endpoint identifiers were designed to be difficult to guess, using cryptographically secure random bytes rather than sequential IDs.
+
+Endpoint ownership was enforced at the API level so that users could only manage their own endpoints.
+
+Soft deletion was chosen instead of immediately removing endpoint records. This also provides a foundation for preserving historical request information.
+
+Inactive endpoints remain visible so that users can reactivate them.
+
+### Testing and verification
+
+Tests covered:
+
+- Endpoint model validation.
+- Identifier generation.
+- Endpoint creation and retrieval.
+- Renaming and status changes.
+- Soft deletion.
+- Authentication requirements.
+- Ownership isolation.
+- Input validation.
+
+Recorded results:
+
+- API: 25 tests passed.
+- Frontend: 5 tests passed.
+- Proxy: 2 tests passed.
+- Lint: Passed.
+- Production build: Passed.
+
+---
+
+## Milestone 4 — Webhook Ingestion and Request Persistence
+
+This was a major step in turning HookLab from an endpoint-management application into a functional webhook inspection platform.
+
+### What was built
+
+- Added the public ingestion route:
+
+  `POST /api/hooks/:endpointId` and other supported HTTP methods.
+
+- Mounted webhook ingestion before the general JSON body parser.
+- Introduced route-scoped raw-body handling.
+- Added endpoint identifier validation.
+- Rejected requests targeting malformed, unknown, inactive, or deleted endpoints.
+- Created the WebhookRequest Mongoose model.
+- Persisted incoming request information in MongoDB.
+- Captured request method, URL, query parameters, headers, body, content type, body size, and receipt timestamp.
+- Added sensitive-header redaction.
+- Introduced the configurable `WEBHOOK_BODY_LIMIT`.
+- Added handling for unsupported compressed payloads.
+
+### An important implementation decision: preserving raw request bodies
+
+Webhook payloads are not always JSON.
+
+External services may send plain text, XML, form data, binary content, or even malformed JSON.
+
+Using only a general JSON parser would make it difficult to preserve the original request.
+
+For this reason, ingestion uses route-scoped raw-body processing. The original bytes are stored instead of relying on parsed JSON as the source of truth.
+
+### Persistence and error handling
+
+A successful webhook acknowledgement is returned only after the request has been persisted.
+
+If database persistence fails, HookLab does not report the request as successfully captured.
+
+This prevents external services from receiving a misleading success response when the request was not stored.
+
+### Testing and verification
+
+Tests covered multiple HTTP methods, content types, binary payloads, raw-body preservation, header redaction, invalid endpoints, body-size limits, compressed payload rejection, and persistence failures.
+
+Recorded results:
+
+- API: 35 tests passed.
+- Frontend: 5 tests passed.
+- Proxy: 2 tests passed.
+- Lint: Passed.
+- Production build: Passed.
+
+---
+
+## Milestone 5.1 — Request History API
+
+Capturing requests was only part of the problem. Users also needed a way to retrieve and browse what had been received.
+
+### What was built
+
+Added authenticated endpoint-scoped request history retrieval:
+
+`GET /api/endpoints/:id/requests`
+
+The API supports:
+
+- Newest-first request ordering.
+- Pagination using `page` and `limit`.
+- A default page size of 20.
+- A maximum page size of 100.
+- Endpoint ownership validation.
+- Pagination metadata.
+
+### Engineering decision: summaries before full payloads
+
+Request history can contain large payloads.
+
+Returning every complete request body when loading a history page would create unnecessary data transfer.
+
+Instead, the history API returns request summaries with metadata and redacted headers. The complete body is retrieved separately when an individual request is inspected.
+
+### Testing and verification
+
+Tests covered authentication, ownership isolation, empty histories, ordering, pagination, page-size limits, invalid pagination, and raw-body exclusion from summaries.
+
+Recorded results:
+
+- API: 41 tests passed.
+- Frontend: 5 tests passed.
+- Proxy: 2 tests passed.
+- Lint: Passed.
+- Production build: Passed.
+
+---
+
+## Milestone 5.2 — Filtering and Individual Request Inspection
+
+The next stage made request history more useful from both the API and dashboard.
+
+### What was built
+
+- HTTP method filtering.
+- Case-insensitive method normalization.
+- Support for valid custom HTTP methods.
+- Inclusive `from` and `to` date filtering through the API.
+- Validation for invalid methods and dates.
+- Filtering combined with pagination.
+- Individual request inspection through:
+
+  `GET /api/endpoints/:id/requests/:requestId`
+
+- Base64 encoding of stored request bodies in individual request responses.
+- Preservation of binary request payloads.
+- Continued sensitive-header redaction.
+
+The API verifies that an inspected request belongs to the requested endpoint and that the authenticated user owns that endpoint.
+
+### Frontend request inspector
+
+The React dashboard was extended to include:
+
+- Request history for individual endpoints.
+- HTTP method and URL information.
+- Request timestamps.
+- Body size and content type.
+- Method filtering.
+- Refresh functionality.
+- Pagination controls.
+- Individual request details.
+- Header inspection.
+- Decoded request body display.
+
+The frontend also handles Base64 decoding before displaying request bodies.
+
+### Testing and verification
+
+Automated tests cover method normalization, custom methods, date filtering, invalid filters, combined filtering and pagination, request inspection, binary body encoding, authentication, ownership, and sensitive-header redaction.
+
+Recorded results:
+
+- API: 48 tests passed.
+- Frontend: 5 tests passed.
+- Proxy: 2 tests passed.
+- Total: 55 automated tests passed.
+- Lint: Passed.
+- Production build: Passed.
+
+---
+
+## Manual Integration Testing
+
+After implementing the request inspector, the complete webhook workflow was tested through the running application.
+
+### Webhook capture test
+
+A test webhook request was sent to a generated public endpoint.
+
+The dashboard successfully displayed the captured request, including its method, timestamp, headers, and payload.
+
+### Pagination test
+
+To verify pagination with more than one page of data, 25 additional HTTP POST requests were sent using PowerShell.
+
+Each request contained a unique request number and a test event identifier.
+
+All 25 requests completed successfully.
+
+The Request Inspector was refreshed and the following behavior was observed:
+
+- Page 1 displayed 20 requests.
+- Page 2 displayed the remaining 5 requests.
+- Next-page navigation worked.
+- Previous-page navigation worked.
+
+This provided a manual end-to-end check of webhook ingestion, persistence, request retrieval, and pagination.
+
+### Database connectivity
+
+MongoDB Atlas connectivity was subsequently verified during development. The running application reported a connected database, and captured requests could be retrieved through the dashboard.
+
+Production deployment and live production webhook delivery have not yet been verified.
+
+---
+
+## Current Project State
+
+The following functionality has been implemented:
+
+- [x] Monorepo foundation.
+- [x] User authentication and session management.
+- [x] Webhook endpoint creation and management.
+- [x] Endpoint activation and deactivation.
+- [x] Webhook ingestion.
+- [x] MongoDB request persistence.
+- [x] Sensitive header redaction.
+- [x] Request history retrieval.
+- [x] HTTP method and date filtering at the API level.
+- [x] Request pagination.
+- [x] Individual request inspection.
+- [x] Raw request body preservation and decoding.
+- [x] Frontend request inspector.
+
+### Remaining work
+
+- Request replay.
+- Dashboard analytics.
+- Request retention and independent history deletion controls.
+- Additional security hardening.
+- Production deployment and live-service verification.
+
+---
+
+## Known Limitations and Follow-up Work
+
+- JWT sessions are stateless and do not support immediate server-side token revocation.
+- Redacted header values cannot be recovered.
+- Request replay has not been implemented.
+- Automated request expiration and retention policies have not been implemented.
+- Production deployment and live webhook delivery remain unverified.
+- Previously reported critical npm audit findings require a fresh audit and resolution.
+
+---
+
+## Development Notes
+
+HookLab was developed incrementally, with an emphasis on keeping the implementation testable and separating responsibilities between the frontend, API, and database.
+
+Particular attention was given to raw request-body preservation, endpoint ownership, persistence failure handling, sensitive-header redaction, and separating request summaries from full request inspection.
+
+AI tools were used as development support for technical reasoning, planning, debugging, and documentation. Implementation decisions and changes were independently checked through code review, automated tests, and manual verification. The required Code0 extension could not be integrated into the development workflow.
