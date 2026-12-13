@@ -1,3 +1,4 @@
+
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -23,6 +24,10 @@ function unauthenticatedResponse() {
   })
 }
 
+function endpointsResponse() {
+  return jsonResponse(200, { endpoints: [] })
+}
+
 describe('authentication routes', () => {
   beforeEach(() => {
     window.history.replaceState({}, '', '/login')
@@ -43,7 +48,10 @@ describe('authentication routes', () => {
   })
 
   it('restores an existing cookie session after loading the protected page', async () => {
-    fetch.mockResolvedValue(jsonResponse(200, { user: existingUser }))
+    fetch
+      .mockResolvedValueOnce(jsonResponse(200, { user: existingUser }))
+      .mockResolvedValueOnce(endpointsResponse())
+
     window.history.replaceState({}, '', '/app')
 
     render(<App />)
@@ -51,10 +59,12 @@ describe('authentication routes', () => {
     expect(
       await screen.findByRole('heading', { name: 'Welcome, Ada' }),
     ).toBeVisible()
+
     expect(fetch).toHaveBeenCalledWith(
       '/api/auth/me',
       expect.objectContaining({ credentials: 'include' }),
     )
+
     expect(window.localStorage.length).toBe(0)
   })
 
@@ -69,9 +79,11 @@ describe('authentication routes', () => {
           },
         }),
       )
+
     const user = userEvent.setup()
 
     render(<App />)
+
     await user.type(await screen.findByLabelText('Email'), 'ada@example.com')
     await user.type(screen.getByLabelText('Password'), 'incorrect-password')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
@@ -85,10 +97,16 @@ describe('authentication routes', () => {
     fetch
       .mockResolvedValueOnce(unauthenticatedResponse())
       .mockResolvedValueOnce(jsonResponse(201, { user: existingUser }))
+      .mockResolvedValueOnce(endpointsResponse())
+
     const user = userEvent.setup()
 
     render(<App />)
-    await user.click(await screen.findByRole('link', { name: 'Create an account' }))
+
+    await user.click(
+      await screen.findByRole('link', { name: 'Create an account' }),
+    )
+
     await user.type(screen.getByLabelText('Name'), 'Ada')
     await user.type(screen.getByLabelText('Email'), 'ada@example.com')
     await user.type(screen.getByLabelText('Password'), 'a-secure-password')
@@ -97,7 +115,8 @@ describe('authentication routes', () => {
     expect(
       await screen.findByRole('heading', { name: 'Welcome, Ada' }),
     ).toBeVisible()
-    expect(fetch).toHaveBeenLastCalledWith(
+
+    expect(fetch).toHaveBeenCalledWith(
       '/api/auth/register',
       expect.objectContaining({
         method: 'POST',
@@ -115,27 +134,34 @@ describe('authentication routes', () => {
     fetch
       .mockResolvedValueOnce(unauthenticatedResponse())
       .mockResolvedValueOnce(jsonResponse(200, { user: existingUser }))
+      .mockResolvedValueOnce(endpointsResponse())
       .mockResolvedValueOnce(jsonResponse(200, { success: true }))
       .mockResolvedValueOnce(unauthenticatedResponse())
+
     const user = userEvent.setup()
 
     render(<App />)
+
     await user.type(await screen.findByLabelText('Email'), 'ada@example.com')
     await user.type(screen.getByLabelText('Password'), 'a-secure-password')
     await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
     expect(
       await screen.findByRole('heading', { name: 'Welcome, Ada' }),
     ).toBeVisible()
 
     const loginCall = fetch.mock.calls[1]
+
     expect(loginCall[0]).toBe('/api/auth/login')
     expect(loginCall[1].credentials).toBe('include')
     expect(window.localStorage.length).toBe(0)
 
     await user.click(screen.getByRole('button', { name: 'Sign out' }))
+
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible()
+
     await waitFor(() => {
-      expect(fetch.mock.calls[2][0]).toBe('/api/auth/logout')
+      expect(fetch.mock.calls[3][0]).toBe('/api/auth/logout')
     })
   })
 })
