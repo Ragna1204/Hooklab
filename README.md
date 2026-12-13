@@ -48,7 +48,21 @@ Designed to make webhook development easier, HookLab provides visibility into in
 
 ## Application Screenshots
 
-Screenshots demonstrating the dashboard, endpoint management, and request inspector will be maintained in `docs/screenshots/`.
+Dashboard
+
+
+Request Inspector
+
+
+Request Details
+
+
+Request Method Filters
+
+
+Request History Pagination
+
+
 
 ---
 
