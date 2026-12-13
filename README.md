@@ -48,21 +48,20 @@ Designed to make webhook development easier, HookLab provides visibility into in
 
 ## Application Screenshots
 
-Dashboard
+### Dashboard
+![HookLab Dashboard](docs/screenshots/Dashboard.png)
 
+### Request Inspector
+![Request Inspector](docs/screenshots/request-inspector.png)
 
-Request Inspector
+### Request Details
+![Request Details](docs/screenshots/request-details.png)
 
+### Request Method Filters
+![Request Method Filters](docs/screenshots/request-method-filters.png)
 
-Request Details
-
-
-Request Method Filters
-
-
-Request History Pagination
-
-
+### Request History Pagination
+![Request History Pagination](docs/screenshots/pagination.png)
 
 ---
 
